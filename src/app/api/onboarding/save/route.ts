@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import {
+  getCurrentUser,
+  createSessionToken,
+  setSessionCookie,
+} from "@/lib/auth";
 
 const onboardingSchema = z.object({
   programmeId: z.string().min(1),
@@ -62,6 +66,20 @@ export async function POST(req: NextRequest) {
         entityId: profile.id,
       },
     });
+
+    const refreshedToken = await createSessionToken({
+      userId: user.id,
+      email: user.email,
+      role: user.role.name,
+      fullName: user.fullName,
+      onboardingCompleted: true,
+      programmeId: profile.programmeId,
+      universityId: profile.universityId,
+      regulationId: profile.regulationId,
+      academicYearId: profile.academicYearId,
+      semesterId: profile.semesterId,
+    });
+    await setSessionCookie(refreshedToken);
 
     return NextResponse.json({ ok: true, profile });
   } catch (err) {

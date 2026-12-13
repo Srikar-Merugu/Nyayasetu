@@ -27,6 +27,12 @@ export interface SessionPayload {
   email: string;
   role: string;
   fullName: string;
+  onboardingCompleted?: boolean;
+  programmeId?: string | null;
+  universityId?: string | null;
+  regulationId?: string | null;
+  academicYearId?: string | null;
+  semesterId?: string | null;
 }
 
 export async function createSessionToken(
@@ -55,6 +61,22 @@ export async function verifySessionToken(
         email: payload.email,
         role: payload.role,
         fullName: payload.fullName,
+        onboardingCompleted:
+          typeof payload.onboardingCompleted === "boolean"
+            ? payload.onboardingCompleted
+            : undefined,
+        programmeId:
+          typeof payload.programmeId === "string" ? payload.programmeId : null,
+        universityId:
+          typeof payload.universityId === "string" ? payload.universityId : null,
+        regulationId:
+          typeof payload.regulationId === "string" ? payload.regulationId : null,
+        academicYearId:
+          typeof payload.academicYearId === "string"
+            ? payload.academicYearId
+            : null,
+        semesterId:
+          typeof payload.semesterId === "string" ? payload.semesterId : null,
       };
     }
     return null;
@@ -90,7 +112,7 @@ export async function getCurrentUser() {
   const session = await getSession();
   if (!session) return null;
 
-  const user = await prisma.user.findUnique({
+  let user = await prisma.user.findUnique({
     where: { id: session.userId },
     include: {
       role: true,
@@ -105,6 +127,53 @@ export async function getCurrentUser() {
       },
     },
   });
+
+  // On ephemeral serverless SQLite (/tmp), reconcile signed JWT user across lambda instances
+  if (!user && (process.env.VERCEL || !process.env.DATABASE_URL)) {
+    const roleRecord = await prisma.role.findUnique({
+      where: { name: session.role || "STUDENT" },
+    });
+    if (roleRecord) {
+      try {
+        user = await prisma.user.upsert({
+          where: { email: session.email },
+          update: {},
+          create: {
+            id: session.userId,
+            email: session.email,
+            fullName: session.fullName,
+            passwordHash: "$2b$10$reconciled.jwt.session.placeholder.hash",
+            emailVerified: true,
+            roleId: roleRecord.id,
+            profile: {
+              create: {
+                onboardingCompleted: session.onboardingCompleted ?? false,
+                programmeId: session.programmeId ?? null,
+                universityId: session.universityId ?? null,
+                regulationId: session.regulationId ?? null,
+                academicYearId: session.academicYearId ?? null,
+                semesterId: session.semesterId ?? null,
+              },
+            },
+          },
+          include: {
+            role: true,
+            profile: {
+              include: {
+                programme: true,
+                university: true,
+                regulation: true,
+                academicYear: true,
+                semester: true,
+              },
+            },
+          },
+        });
+      } catch (err) {
+        console.error("Session reconciliation error:", err);
+      }
+    }
+  }
 
   if (!user || !user.isActive) return null;
   return user;

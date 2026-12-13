@@ -59,9 +59,16 @@ export default function SignupPage() {
           </p>
 
           {error && (
-            <div className="mt-4 flex items-center gap-2 border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
+            <div className="mt-4 flex items-center justify-between gap-2 border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
+              <span className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </span>
+              {error.toLowerCase().includes("already exists") && (
+                <Link href="/login" className="shrink-0 font-semibold underline">
+                  Sign in &rarr;
+                </Link>
+              )}
             </div>
           )}
 
