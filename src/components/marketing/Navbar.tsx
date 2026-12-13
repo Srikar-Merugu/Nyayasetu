@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Menu, X, Scale, ChevronDown } from "lucide-react";
 
 const navLinks = [
-  { href: "/programmes", label: "Academic Programmes" },
+  { href: "/programmes", label: "Programmes" },
   { href: "/features", label: "Platform" },
   { href: "/ai-professor", label: "AI Professor" },
   { href: "/exam-prep", label: "Exam Prep" },
@@ -19,18 +19,18 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#E2DFD7] bg-[#FAF9F6]/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-sm bg-[#0B192C] text-[#C2A373]">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-700 text-white shadow-xs">
             <Scale className="h-5 w-5" />
           </div>
           <div className="flex flex-col">
-            <span className="font-serif text-lg font-bold tracking-tight text-[#0B192C] leading-none">
+            <span className="text-lg font-bold tracking-tight text-slate-900 leading-none">
               NyayaSetu
             </span>
-            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#8C6D3F]">
-              Legal Education OS
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-blue-600">
+              Legal Learning LMS
             </span>
           </div>
         </Link>
@@ -44,8 +44,8 @@ export function Navbar() {
                 href={link.href}
                 className={`text-sm font-medium transition-colors ${
                   active
-                    ? "text-[#0B192C] underline decoration-[#9A7B4F] decoration-2 underline-offset-8"
-                    : "text-[#374151] hover:text-[#0B192C]"
+                    ? "text-blue-700 underline decoration-blue-600 decoration-2 underline-offset-8"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 {link.label}
@@ -53,21 +53,21 @@ export function Navbar() {
             );
           })}
           <div className="group relative">
-            <button className="flex items-center gap-1 text-sm font-medium text-[#374151] hover:text-[#0B192C]">
+            <button className="flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900">
               More <ChevronDown className="h-3.5 w-3.5" />
             </button>
             <div className="invisible absolute right-0 top-full pt-2 opacity-0 transition-all group-hover:visible group-hover:opacity-100">
-              <div className="w-52 border border-[#E2DFD7] bg-white p-2 shadow-sm">
-                <Link href="/how-it-works" className="block px-3 py-2 text-sm text-[#374151] hover:bg-[#F3F0E8] hover:text-[#0B192C]">
+              <div className="w-52 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg">
+                <Link href="/how-it-works" className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700">
                   How It Works
                 </Link>
-                <Link href="/career-development" className="block px-3 py-2 text-sm text-[#374151] hover:bg-[#F3F0E8] hover:text-[#0B192C]">
+                <Link href="/career-development" className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700">
                   Career Development
                 </Link>
-                <Link href="/about" className="block px-3 py-2 text-sm text-[#374151] hover:bg-[#F3F0E8] hover:text-[#0B192C]">
+                <Link href="/about" className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700">
                   About NyayaSetu
                 </Link>
-                <Link href="/contact" className="block px-3 py-2 text-sm text-[#374151] hover:bg-[#F3F0E8] hover:text-[#0B192C]">
+                <Link href="/contact" className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700">
                   Contact &amp; Institutions
                 </Link>
               </div>
@@ -78,13 +78,13 @@ export function Navbar() {
         <div className="hidden items-center gap-3 lg:flex">
           <Link
             href="/login"
-            className="px-4 py-2 text-sm font-medium text-[#0B192C] hover:text-[#8C6D3F]"
+            className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
           >
             Sign In
           </Link>
           <Link
             href="/signup"
-            className="rounded-sm bg-[#0B192C] px-4 py-2 text-sm font-medium text-[#FAF9F6] transition-colors hover:bg-[#132844]"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-700"
           >
             Start Learning
           </Link>
@@ -93,7 +93,7 @@ export function Navbar() {
         <button
           type="button"
           onClick={() => setMobileOpen(!mobileOpen)}
-          className="inline-flex items-center justify-center p-2 text-[#0B192C] lg:hidden"
+          className="inline-flex items-center justify-center rounded-md p-2 text-slate-700 lg:hidden"
           aria-label="Toggle menu"
         >
           {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -101,8 +101,8 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-[#E2DFD7] bg-[#FAF9F6] px-4 py-4 lg:hidden">
-          <div className="flex flex-col space-y-2">
+        <div className="border-t border-slate-200 bg-white px-4 py-4 lg:hidden">
+          <div className="flex flex-col space-y-1">
             {[
               ...navLinks,
               { href: "/how-it-works", label: "How It Works" },
@@ -114,23 +114,23 @@ export function Navbar() {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className="px-2 py-2 text-sm font-medium text-[#111827] hover:bg-[#F3F0E8]"
+                className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700"
               >
                 {item.label}
               </Link>
             ))}
-            <div className="mt-3 flex gap-3 border-t border-[#E2DFD7] pt-3">
+            <div className="mt-3 flex gap-3 border-t border-slate-200 pt-3">
               <Link
                 href="/login"
                 onClick={() => setMobileOpen(false)}
-                className="flex-1 border border-[#0B192C] py-2 text-center text-sm font-medium text-[#0B192C]"
+                className="flex-1 rounded-lg border border-slate-300 py-2 text-center text-sm font-semibold text-slate-700"
               >
                 Sign In
               </Link>
               <Link
                 href="/signup"
                 onClick={() => setMobileOpen(false)}
-                className="flex-1 bg-[#0B192C] py-2 text-center text-sm font-medium text-[#FAF9F6]"
+                className="flex-1 rounded-lg bg-blue-600 py-2 text-center text-sm font-semibold text-white"
               >
                 Start Learning
               </Link>

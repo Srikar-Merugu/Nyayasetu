@@ -73,25 +73,25 @@ export function AppShell({
   }
 
   const SidebarContent = (
-    <div className="flex h-full flex-col bg-[#0B192C] text-[#FAF9F6]">
-      <div className="flex h-16 items-center justify-between border-b border-[#1D395E] px-5">
+    <div className="flex h-full flex-col border-r border-slate-200 bg-white text-slate-800">
+      <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
         <Link href="/app" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-[#132844] text-[#C2A373] border border-[#25446B]">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-700 text-white">
             <Scale className="h-4 w-4" />
           </div>
           <div>
-            <span className="font-serif text-lg font-bold tracking-tight text-white">
+            <span className="text-lg font-bold tracking-tight text-slate-900">
               NyayaSetu
             </span>
-            <p className="text-[9px] uppercase tracking-[0.15em] text-[#C2A373]">
-              Student Workspace
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-blue-600">
+              Student LMS
             </p>
           </div>
         </Link>
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
-          className="text-[#CBD5E1] lg:hidden"
+          className="rounded-md p-1 text-slate-500 hover:bg-slate-100 lg:hidden"
           aria-label="Close sidebar"
         >
           <X className="h-5 w-5" />
@@ -99,9 +99,9 @@ export function AppShell({
       </div>
 
       {user.degreeLabel && (
-        <div className="border-b border-[#1D395E] bg-[#0F223B] px-5 py-3 text-xs">
-          <p className="font-semibold text-[#C2A373]">{user.degreeLabel}</p>
-          <p className="mt-0.5 truncate text-[#CBD5E1]">
+        <div className="border-b border-slate-200 bg-blue-50/70 px-5 py-3 text-xs">
+          <p className="font-semibold text-blue-900">{user.degreeLabel}</p>
+          <p className="mt-0.5 truncate text-slate-600">
             {user.semesterLabel || "Semester I"} &bull; {user.universityLabel || "Verified Track"}
           </p>
         </div>
@@ -117,19 +117,28 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
               onClick={() => setSidebarOpen(false)}
-              className={`flex items-center justify-between rounded-sm px-3 py-2 text-xs font-medium transition-colors ${
+              className={`flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
                 active
-                  ? "bg-[#1D395E] text-white border-l-2 border-[#C2A373]"
-                  : "text-[#CBD5E1] hover:bg-[#132844] hover:text-white"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
               <span className="flex items-center gap-2.5">
-                <item.icon className="h-4 w-4 shrink-0 text-[#C2A373]" />
+                <item.icon
+                  className={`h-4 w-4 shrink-0 ${
+                    active ? "text-white" : "text-blue-600"
+                  }`}
+                />
                 {item.label}
               </span>
               {item.href === "/app/notifications" && unreadNotifications > 0 && (
-                <span className="rounded-full bg-[#C2A373] px-1.5 py-0.5 text-[10px] font-bold text-[#0B192C]">
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    active ? "bg-white text-blue-700" : "bg-blue-600 text-white"
+                  }`}
+                >
                   {unreadNotifications}
                 </span>
               )}
@@ -140,27 +149,27 @@ export function AppShell({
         {(user.role === "ADMIN" || user.role === "FACULTY") && (
           <Link
             href="/admin"
-            className="mt-3 flex items-center gap-2.5 rounded-sm border border-[#25446B] bg-[#132844] px-3 py-2 text-xs font-semibold text-[#C2A373] hover:bg-[#1D395E]"
+            className="mt-3 flex items-center gap-2.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100"
           >
-            <Shield className="h-4 w-4" />
+            <Shield className="h-4 w-4 text-blue-700" />
             Admin &amp; Faculty Portal
           </Link>
         )}
       </nav>
 
-      <div className="border-t border-[#1D395E] p-4">
+      <div className="border-t border-slate-200 p-4">
         <div className="flex items-center justify-between">
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-white">
+            <p className="truncate text-xs font-semibold text-slate-900">
               {user.fullName}
             </p>
-            <p className="truncate text-[11px] text-[#94A3B8]">{user.email}</p>
+            <p className="truncate text-[11px] text-slate-500">{user.email}</p>
           </div>
           <button
             type="button"
             onClick={handleLogout}
             title="Sign out"
-            className="rounded-sm p-1.5 text-[#CBD5E1] hover:bg-[#132844] hover:text-white"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -170,34 +179,29 @@ export function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#FAF9F6]">
-      {/* Desktop Sidebar */}
+    <div className="flex min-h-screen bg-slate-50">
       <aside className="hidden w-64 shrink-0 lg:block">{SidebarContent}</aside>
 
-      {/* Mobile Drawer */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="w-64">{SidebarContent}</div>
           <div
-            className="flex-1 bg-black/40"
+            className="flex-1 bg-slate-900/40"
             onClick={() => setSidebarOpen(false)}
           />
         </div>
       )}
 
-      {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between border-b border-[#E2DFD7] bg-white px-4 lg:hidden">
+        <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 lg:hidden">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
-            className="flex items-center gap-2 text-sm font-semibold text-[#0B192C]"
+            className="flex items-center gap-2 text-sm font-semibold text-slate-900"
           >
-            <Menu className="h-5 w-5" /> Menu
+            <Menu className="h-5 w-5 text-blue-700" /> Menu
           </button>
-          <span className="font-serif text-base font-bold text-[#0B192C]">
-            NyayaSetu
-          </span>
+          <span className="text-base font-bold text-slate-900">NyayaSetu</span>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>

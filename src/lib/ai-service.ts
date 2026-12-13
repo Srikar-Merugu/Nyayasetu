@@ -31,6 +31,7 @@ async function callLLM(params: {
           ],
           temperature: params.temperature ?? 0.2,
         }),
+        signal: AbortSignal.timeout(10000),
       });
       if (res.ok) {
         const data = await res.json();
@@ -57,6 +58,7 @@ async function callLLM(params: {
             contents: [{ role: "user", parts: [{ text: params.userPrompt }] }],
             generationConfig: { temperature: params.temperature ?? 0.2 },
           }),
+          signal: AbortSignal.timeout(10000),
         }
       );
       if (res.ok) {

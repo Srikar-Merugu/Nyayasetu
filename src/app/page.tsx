@@ -20,21 +20,21 @@ import {
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#111827]">
+    <div className="min-h-screen bg-white text-slate-900">
       <Navbar />
 
       {/* 1. HERO SECTION */}
-      <section className="border-b border-[#E2DFD7] bg-[#FAF9F6]">
+      <section className="border-b border-slate-200 bg-gradient-to-b from-blue-50/60 to-white">
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-24">
           <div className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 border border-[#D8D2C5] bg-[#F3F0E8] px-3 py-1 text-xs font-medium uppercase tracking-widest text-[#8C6D3F]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-blue-700">
               <Scale className="h-3.5 w-3.5" />
-              Indian Legal Education Ecosystem
+              Indian Legal Education LMS
             </div>
-            <h1 className="mt-6 font-serif text-4xl font-bold leading-[1.12] tracking-tight text-[#0B192C] sm:text-5xl lg:text-[3.35rem]">
+            <h1 className="mt-6 text-4xl font-bold leading-[1.12] tracking-tight text-slate-900 sm:text-5xl lg:text-[3.25rem]">
               Your Entire Law Degree. One Intelligent Learning Platform.
             </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-[#374151]">
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-600">
               Understand every subject, master legal concepts, prepare for
               examinations and develop practical legal skills with your personal
               AI-powered learning companion.
@@ -42,59 +42,59 @@ export default function HomePage() {
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Link
                 href="/signup"
-                className="inline-flex items-center gap-2 rounded-sm bg-[#0B192C] px-6 py-3.5 text-sm font-semibold text-[#FAF9F6] transition-colors hover:bg-[#132844]"
+                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
               >
                 Start Learning <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/features"
-                className="inline-flex items-center gap-2 rounded-sm border border-[#0B192C] bg-transparent px-6 py-3.5 text-sm font-semibold text-[#0B192C] transition-colors hover:bg-[#F3F0E8]"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50"
               >
                 Explore the Platform
               </Link>
             </div>
-            <p className="mt-6 text-xs text-[#6B7280]">
+            <p className="mt-6 text-xs text-slate-500">
               Supports BA LL.B., BBA LL.B., B.Com LL.B., B.Sc LL.B. &amp; 3-Year
               LL.B. &bull; BNS / BNSS / BSA &amp; Historical Frameworks
             </p>
           </div>
 
-          {/* Editorial Academic Architecture Card */}
+          {/* Academic Workspace Card */}
           <div className="lg:col-span-5">
-            <div className="border border-[#D8D2C5] bg-white p-6 shadow-sm">
-              <div className="flex items-center justify-between border-b border-[#E2DFD7] pb-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-4">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8C6D3F]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-600">
                     Academic Workspace Preview
                   </p>
-                  <h2 className="mt-1 font-serif text-xl font-bold text-[#0B192C]">
+                  <h2 className="mt-1 text-xl font-bold text-slate-900">
                     Structured Degree Hierarchy
                   </h2>
                 </div>
-                <Library className="h-6 w-6 text-[#0B192C]" />
+                <Library className="h-6 w-6 text-blue-700" />
               </div>
 
-              <div className="mt-5 space-y-3 text-sm">
-                <div className="flex items-center justify-between border border-[#E2DFD7] bg-[#FAF9F6] px-3.5 py-2.5">
-                  <span className="font-medium text-[#374151]">1. Programme</span>
-                  <span className="font-semibold text-[#0B192C]">BA LL.B. / 3-Year LL.B.</span>
+              <div className="mt-5 space-y-2.5 text-sm">
+                <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                  <span className="font-medium text-slate-600">1. Programme</span>
+                  <span className="font-semibold text-slate-900">BA LL.B. / 3-Year LL.B.</span>
                 </div>
-                <div className="flex items-center justify-between border border-[#E2DFD7] bg-[#FAF9F6] px-3.5 py-2.5">
-                  <span className="font-medium text-[#374151]">2. University &amp; Regulation</span>
-                  <span className="font-semibold text-[#0B192C]">Syllabus-Mapped</span>
+                <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                  <span className="font-medium text-slate-600">2. University &amp; Regulation</span>
+                  <span className="font-semibold text-slate-900">Syllabus-Mapped</span>
                 </div>
-                <div className="flex items-center justify-between border border-[#E2DFD7] bg-[#FAF9F6] px-3.5 py-2.5">
-                  <span className="font-medium text-[#374151]">3. Semester &amp; Subject</span>
-                  <span className="font-semibold text-[#0B192C]">Units &rarr; Chapters &rarr; Lessons</span>
+                <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                  <span className="font-medium text-slate-600">3. Semester &amp; Subject</span>
+                  <span className="font-semibold text-slate-900">Units &rarr; Chapters &rarr; Lessons</span>
                 </div>
-                <div className="flex items-center justify-between border border-[#0B192C] bg-[#0B192C] px-3.5 py-2.5 text-white">
-                  <span className="font-medium text-[#CBD5E1]">4. Verified Sources</span>
-                  <span className="font-semibold text-[#C2A373]">Bare Acts + Case Law + AI</span>
+                <div className="flex items-center justify-between rounded-lg bg-blue-700 px-3.5 py-2.5 text-white">
+                  <span className="font-medium text-blue-100">4. Verified Sources</span>
+                  <span className="font-semibold text-white">Bare Acts + Case Law + AI</span>
                 </div>
               </div>
 
-              <div className="mt-5 border-t border-[#E2DFD7] pt-4 text-xs leading-relaxed text-[#6B7280]">
-                Built for deep, distraction-free legal study: simple beginner
+              <div className="mt-5 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
+                Built for deep, distraction-free legal study: beginner
                 explanations paired with exact statutory text and Supreme Court
                 authorities.
               </div>
@@ -275,18 +275,18 @@ export default function HomePage() {
       </section>
 
       {/* 5. AI LAW PROFESSOR SHOWCASE */}
-      <section className="border-b border-[#E2DFD7] bg-[#0B192C] py-16 text-[#FAF9F6] lg:py-20">
+      <section className="border-b border-slate-200 bg-slate-900 py-16 text-white lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid items-center gap-12 lg:grid-cols-12">
             <div className="lg:col-span-5">
-              <div className="inline-flex items-center gap-2 border border-[#25446B] bg-[#132844] px-3 py-1 text-xs font-medium uppercase tracking-wider text-[#C2A373]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-700 bg-blue-900/60 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-blue-300">
                 <BrainCircuit className="h-3.5 w-3.5" />
                 Module 03 &bull; RAG-Grounded
               </div>
-              <h2 className="mt-4 font-serif text-3xl font-bold text-white sm:text-4xl">
+              <h2 className="mt-4 text-3xl font-bold text-white sm:text-4xl">
                 Your Personal AI Law Professor
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-[#CBD5E1]">
+              <p className="mt-4 text-base leading-relaxed text-slate-300">
                 Not a generic chatbot. The AI Law Professor knows your degree,
                 semester, subject, and verified Indian legal sources—returning
                 structured academic explanations with citations and never
@@ -294,42 +294,42 @@ export default function HomePage() {
               </p>
               <Link
                 href="/ai-professor"
-                className="mt-7 inline-flex items-center gap-2 rounded-sm bg-[#C2A373] px-5 py-3 text-sm font-semibold text-[#0B192C] transition-colors hover:bg-[#d3b689]"
+                className="mt-7 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
               >
                 See How AI Professor Works <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
 
             <div className="lg:col-span-7">
-              <div className="border border-[#25446B] bg-[#132844] p-6">
-                <div className="border-b border-[#25446B] pb-3 text-xs text-[#94A3B8]">
+              <div className="rounded-xl border border-slate-700 bg-slate-800/80 p-6">
+                <div className="border-b border-slate-700 pb-3 text-xs text-slate-400">
                   Student Query &bull; Constitutional Law I (Semester II)
                 </div>
                 <p className="mt-3 font-medium text-white">
                   &ldquo;Explain Article 21 in simple English.&rdquo;
                 </p>
                 <div className="mt-5 grid gap-3 sm:grid-cols-2 text-xs">
-                  <div className="border border-[#25446B] bg-[#0B192C] p-3.5">
-                    <p className="font-semibold text-[#C2A373]">Official Text &amp; Simple Meaning</p>
-                    <p className="mt-1 leading-relaxed text-[#CBD5E1]">
+                  <div className="rounded-lg border border-slate-700 bg-slate-900 p-3.5">
+                    <p className="font-semibold text-blue-400">Official Text &amp; Simple Meaning</p>
+                    <p className="mt-1 leading-relaxed text-slate-300">
                       &ldquo;No person shall be deprived of his life or personal liberty except according to procedure established by law.&rdquo; Requires fair, just, and reasonable law.
                     </p>
                   </div>
-                  <div className="border border-[#25446B] bg-[#0B192C] p-3.5">
-                    <p className="font-semibold text-[#C2A373]">Verified Supreme Court Citations</p>
-                    <p className="mt-1 leading-relaxed text-[#CBD5E1]">
+                  <div className="rounded-lg border border-slate-700 bg-slate-900 p-3.5">
+                    <p className="font-semibold text-blue-400">Verified Supreme Court Citations</p>
+                    <p className="mt-1 leading-relaxed text-slate-300">
                       Maneka Gandhi v. UOI (1978) 1 SCC 248 &bull; Justice K.S. Puttaswamy v. UOI (2017) 10 SCC 1.
                     </p>
                   </div>
-                  <div className="border border-[#25446B] bg-[#0B192C] p-3.5">
-                    <p className="font-semibold text-[#C2A373]">Practical Example &amp; Related Articles</p>
-                    <p className="mt-1 leading-relaxed text-[#CBD5E1]">
+                  <div className="rounded-lg border border-slate-700 bg-slate-900 p-3.5">
+                    <p className="font-semibold text-blue-400">Practical Example &amp; Related Articles</p>
+                    <p className="mt-1 leading-relaxed text-slate-300">
                       Impounding a passport without hearing violates the Golden Triangle (Arts. 14, 19, 21).
                     </p>
                   </div>
-                  <div className="border border-[#25446B] bg-[#0B192C] p-3.5">
-                    <p className="font-semibold text-[#C2A373]">Exam Question &amp; Quick Check</p>
-                    <p className="mt-1 leading-relaxed text-[#CBD5E1]">
+                  <div className="rounded-lg border border-slate-700 bg-slate-900 p-3.5">
+                    <p className="font-semibold text-blue-400">Exam Question &amp; Quick Check</p>
+                    <p className="mt-1 leading-relaxed text-slate-300">
                       10-Mark Problem + instant MCQ check with source link to Constitution of India.
                     </p>
                   </div>
@@ -633,25 +633,25 @@ export default function HomePage() {
       </section>
 
       {/* 15. FINAL CTA */}
-      <section className="bg-[#0B192C] py-16 text-center text-white">
+      <section className="bg-blue-700 py-16 text-center text-white">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
-          <h2 className="font-serif text-3xl font-bold sm:text-4xl">
+          <h2 className="text-3xl font-bold sm:text-4xl">
             Begin Your Structured Legal Education Today
           </h2>
-          <p className="mt-4 text-base text-[#CBD5E1]">
+          <p className="mt-4 text-base text-blue-100">
             Create your student account, configure your degree and semester, and
             access your personalised legal learning workspace.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-4">
             <Link
               href="/signup"
-              className="rounded-sm bg-[#C2A373] px-7 py-3.5 text-sm font-semibold text-[#0B192C] hover:bg-[#d3b689]"
+              className="rounded-lg bg-white px-7 py-3.5 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-50"
             >
               Start Learning Free
             </Link>
             <Link
               href="/login"
-              className="rounded-sm border border-[#47668F] px-7 py-3.5 text-sm font-semibold text-white hover:bg-[#132844]"
+              className="rounded-lg border border-blue-400 px-7 py-3.5 text-sm font-semibold text-white hover:bg-blue-800"
             >
               Sign In to Workspace
             </Link>

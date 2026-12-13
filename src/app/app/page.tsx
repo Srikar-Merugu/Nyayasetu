@@ -119,31 +119,33 @@ export default async function StudentDashboardPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       {/* Welcome Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-[#E2DFD7] pb-6 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#8C6D3F]">
+          <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">
             {user.profile?.programme?.name || "Law Programme"} &bull;{" "}
             {user.profile?.semester?.label || "Semester I"}
           </p>
-          <h1 className="mt-1 font-serif text-3xl font-bold text-[#0B192C]">
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
             Welcome back, {user.fullName}
           </h1>
-          <p className="mt-1 text-sm text-[#6B7280]">
+          <p className="mt-1 text-sm text-slate-500">
             {user.profile?.university?.name || "Configure your university in Settings"}
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Link
             href="/app/foundation"
-            className="border border-[#0B192C] bg-white px-4 py-2 text-xs font-semibold text-[#0B192C] hover:bg-[#F3F0E8]"
+            prefetch={true}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             Law Foundation ({foundationCompleted}/{foundationCount})
           </Link>
           <Link
             href="/app/ai-professor"
-            className="inline-flex items-center gap-1.5 bg-[#0B192C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132844]"
+            prefetch={true}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700"
           >
-            <BrainCircuit className="h-4 w-4 text-[#C2A373]" />
+            <BrainCircuit className="h-4 w-4" />
             Ask AI Professor
           </Link>
         </div>
@@ -151,40 +153,40 @@ export default async function StudentDashboardPage() {
 
       {/* Top Metrics Row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="border border-[#E2DFD7] bg-white p-5">
-          <p className="text-xs font-medium text-[#6B7280]">Overall Semester Progress</p>
-          <p className="mt-2 font-serif text-3xl font-bold text-[#0B192C]">{overallPct}%</p>
-          <div className="mt-2 h-1.5 w-full bg-[#F3F0E8]">
-            <div className="h-1.5 bg-[#0B192C]" style={{ width: `${overallPct}%` }} />
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Overall Semester Progress</p>
+          <p className="mt-2 text-3xl font-bold text-slate-900">{overallPct}%</p>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="h-2 rounded-full bg-blue-600" style={{ width: `${overallPct}%` }} />
           </div>
         </div>
-        <div className="border border-[#E2DFD7] bg-white p-5">
-          <p className="text-xs font-medium text-[#6B7280]">Study Streak</p>
-          <p className="mt-2 flex items-center gap-2 font-serif text-3xl font-bold text-[#0B192C]">
-            <Flame className="h-6 w-6 text-[#9A7B4F]" />
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Study Streak</p>
+          <p className="mt-2 flex items-center gap-2 text-3xl font-bold text-slate-900">
+            <Flame className="h-6 w-6 text-blue-600" />
             {user.profile?.currentStreakDays ?? 0} Days
           </p>
-          <p className="mt-1 text-xs text-[#6B7280]">
+          <p className="mt-1 text-xs text-slate-500">
             Daily Goal: {user.profile?.dailyStudyGoalMins ?? 90} mins
           </p>
         </div>
-        <div className="border border-[#E2DFD7] bg-white p-5">
-          <p className="text-xs font-medium text-[#6B7280]">Weekly Learning Activity</p>
-          <p className="mt-2 flex items-center gap-2 font-serif text-3xl font-bold text-[#0B192C]">
-            <Clock className="h-6 w-6 text-[#0B192C]" />
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Weekly Learning Activity</p>
+          <p className="mt-2 flex items-center gap-2 text-3xl font-bold text-slate-900">
+            <Clock className="h-6 w-6 text-blue-600" />
             {totalMinutesLogged} mins
           </p>
-          <p className="mt-1 text-xs text-[#6B7280]">
+          <p className="mt-1 text-xs text-slate-500">
             {completedLessonIds.size} lessons completed
           </p>
         </div>
-        <div className="border border-[#E2DFD7] bg-white p-5">
-          <p className="text-xs font-medium text-[#6B7280]">Mock Tests Completed</p>
-          <p className="mt-2 flex items-center gap-2 font-serif text-3xl font-bold text-[#0B192C]">
-            <FileCheck2 className="h-6 w-6 text-[#8C6D3F]" />
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Mock Tests Completed</p>
+          <p className="mt-2 flex items-center gap-2 text-3xl font-bold text-slate-900">
+            <FileCheck2 className="h-6 w-6 text-blue-600" />
             {examAttempts.length}
           </p>
-          <p className="mt-1 text-xs text-[#6B7280]">
+          <p className="mt-1 text-xs text-slate-500">
             {examAttempts[0]?.percentage != null
               ? `Latest score: ${Math.round(examAttempts[0].percentage)}%`
               : "Take your first practice test"}

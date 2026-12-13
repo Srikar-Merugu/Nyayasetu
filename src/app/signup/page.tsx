@@ -39,22 +39,22 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-[#FAF9F6] px-4 py-12 sm:px-6 lg:px-8">
+    <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-md">
         <Link href="/" className="flex items-center justify-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-[#0B192C] text-[#C2A373]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-700 text-white">
             <Scale className="h-5 w-5" />
           </div>
-          <span className="font-serif text-2xl font-bold text-[#0B192C]">
+          <span className="text-2xl font-bold text-slate-900">
             NyayaSetu
           </span>
         </Link>
 
-        <div className="mt-8 border border-[#D8D2C5] bg-white p-8 shadow-sm">
-          <h1 className="font-serif text-2xl font-bold text-[#0B192C]">
+        <div className="mt-8 rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+          <h1 className="text-2xl font-bold text-slate-900">
             Create Your Student Account
           </h1>
-          <p className="mt-1 text-sm text-[#6B7280]">
+          <p className="mt-1 text-sm text-slate-500">
             Next, you will configure your degree, university, and semester.
           </p>
 
@@ -132,7 +132,7 @@ export default function SignupPage() {
             <button
               disabled={loading}
               type="submit"
-              className="w-full bg-[#0B192C] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#132844] disabled:opacity-60"
+              className="w-full rounded-lg bg-blue-600 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
             >
               {loading ? "Creating account..." : "Continue to Academic Setup"}
             </button>
