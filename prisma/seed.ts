@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { runCurriculumExpansion } from "./seed-units";
 
 const prisma = new PrismaClient();
 
@@ -1643,6 +1644,8 @@ async function main() {
       roleId: adminRole.id,
     },
   });
+
+  await runCurriculumExpansion(prisma);
 
   console.log("NyayaSetu production curriculum seeded successfully!");
 }

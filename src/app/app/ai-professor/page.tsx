@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BrainCircuit, Send, ExternalLink, ShieldCheck, Sparkles } from "lucide-react";
+import { FormattedLegalText } from "@/components/app/FormattedLegalText";
 
 interface Citation {
   type: string;
@@ -156,9 +157,11 @@ export default function AiProfessorPage() {
                 <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-75">
                   {isUser ? "You" : "AI Law Professor"}
                 </p>
-                <div className="whitespace-pre-line text-sm leading-relaxed">
-                  {msg.content}
-                </div>
+                {isUser ? (
+                  <p className="text-sm leading-relaxed">{msg.content}</p>
+                ) : (
+                  <FormattedLegalText content={msg.content} />
+                )}
 
                 {citations.length > 0 && (
                   <div className="mt-4 border-t border-[#E2DFD7] pt-3">

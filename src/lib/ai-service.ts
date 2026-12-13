@@ -72,12 +72,29 @@ async function callLLM(params: {
   return null;
 }
 
+const STOPWORDS = new Set([
+  "what", "is", "are", "was", "were", "the", "a", "an", "in", "on", "at", "to",
+  "for", "of", "and", "or", "with", "by", "from", "explain", "simple", "english",
+  "tell", "me", "about", "how", "why", "when", "which", "compare", "vs", "versus",
+  "mean", "meaning", "define", "definition", "under", "indian", "india",
+]);
+
 export async function retrieveVerifiedLegalContext(query: string) {
-  const q = query.toLowerCase();
-  const keywords = q
+  const q = query.toLowerCase().trim();
+  const rawTokens = q
     .split(/\s+/)
     .map((w) => w.replace(/[^a-z0-9]/g, ""))
-    .filter((w) => w.length >= 3);
+    .filter((w) => w.length >= 2);
+
+  // Keep numbers (like 21, 14, 103, 302) and meaningful non-stopwords
+  const keywords = rawTokens.filter(
+    (w) => /^\d+$/.test(w) || (!STOPWORDS.has(w) && w.length >= 3)
+  );
+  const effectiveKeywords = keywords.length > 0 ? keywords : rawTokens;
+
+  // Detect exact Article / Section patterns like "article 21" or "section 103"
+  const articleMatch = q.match(/article\s+(\d+[a-z]?)/i);
+  const sectionMatch = q.match(/section\s+(\d+[a-z]?)/i);
 
   const [provisions, judgments, lessons] = await Promise.all([
     prisma.statutoryProvision.findMany({
@@ -88,43 +105,98 @@ export async function retrieveVerifiedLegalContext(query: string) {
     }),
     prisma.lesson.findMany({
       where: { isPublished: true },
-      take: 40,
     }),
   ]);
 
-  const matchedProvisions = provisions.filter((p) => {
-    const text =
-      `${p.sectionNumber} ${p.title} ${p.officialText} ${p.statute.name} ${p.statute.shortCode} ${p.correspondingOld || ""}`.toLowerCase();
-    return keywords.some((kw) => text.includes(kw));
-  });
+  const scoredProvisions = provisions
+    .map((p) => {
+      let score = 0;
+      const secLower = p.sectionNumber.toLowerCase();
+      const titleLower = p.title.toLowerCase();
+      const bodyLower = `${p.officialText} ${p.simpleExplanation} ${p.statute.name} ${p.statute.shortCode} ${p.correspondingOld || ""}`.toLowerCase();
 
-  const matchedJudgments = judgments.filter((j) => {
-    const text =
-      `${j.caseName} ${j.legalPrinciples} ${j.relevantProvisions} ${j.ratioDecidendi}`.toLowerCase();
-    return keywords.some((kw) => text.includes(kw));
-  });
+      if (articleMatch && secLower === `article ${articleMatch[1]}`) score += 150;
+      if (sectionMatch && secLower === `section ${sectionMatch[1]}`) score += 150;
+      if (q.includes(secLower)) score += 100;
 
-  const matchedLessons = lessons.filter((l) => {
-    const text = `${l.title} ${l.keyProvisions} ${l.simpleNotes}`.toLowerCase();
-    return keywords.some((kw) => text.includes(kw));
-  });
+      for (const kw of effectiveKeywords) {
+        if (kw === "law" || kw === "article" || kw === "section") continue;
+        if (secLower.includes(kw)) score += 40;
+        if (titleLower.includes(kw)) score += 25;
+        if (bodyLower.includes(kw)) score += 6;
+      }
+      return { item: p, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.item);
+
+  const scoredJudgments = judgments
+    .map((j) => {
+      let score = 0;
+      const nameLower = j.caseName.toLowerCase();
+      const provLower = j.relevantProvisions.toLowerCase();
+      const bodyLower = `${j.legalPrinciples} ${j.ratioDecidendi} ${j.backgroundFacts}`.toLowerCase();
+
+      if (articleMatch && provLower.includes(articleMatch[1])) score += 45;
+      if (sectionMatch && provLower.includes(sectionMatch[1])) score += 45;
+
+      for (const kw of effectiveKeywords) {
+        if (kw === "law" || kw === "article" || kw === "section") continue;
+        if (nameLower.includes(kw)) score += 50;
+        if (provLower.includes(kw)) score += 20;
+        if (bodyLower.includes(kw)) score += 6;
+      }
+      return { item: j, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.item);
+
+  const scoredLessons = lessons
+    .map((l) => {
+      let score = 0;
+      const titleLower = l.title.toLowerCase();
+      const provLower = l.keyProvisions.toLowerCase();
+      const bodyLower = `${l.simpleNotes} ${l.detailedNotes}`.toLowerCase();
+
+      if (q.includes("what is law") && titleLower.includes("what is law")) score += 150;
+      if (articleMatch && titleLower.includes(`article ${articleMatch[1]}`)) score += 100;
+      if (sectionMatch && titleLower.includes(`section ${sectionMatch[1]}`)) score += 100;
+
+      for (const kw of effectiveKeywords) {
+        if (kw === "article" || kw === "section") continue;
+        if (kw === "law" && !q.includes("what is law")) continue;
+        if (titleLower.includes(kw)) score += 35;
+        if (provLower.includes(kw)) score += 15;
+        if (bodyLower.includes(kw)) score += 5;
+      }
+      return { item: l, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.item);
+
+  const matchedProvisions = scoredProvisions.slice(0, 2);
+  const matchedJudgments = scoredJudgments.slice(0, 2);
+  const matchedLessons = scoredLessons.slice(0, 2);
 
   const citations: RagCitation[] = [
-    ...matchedProvisions.slice(0, 3).map((p) => ({
+    ...matchedProvisions.map((p) => ({
       type: "STATUTE" as const,
       title: `${p.statute.name} — ${p.sectionNumber}`,
       reference: p.correspondingOld
-        ? `${p.title} (Replaces/Compare: ${p.correspondingOld})`
+        ? `${p.title} (Compare: ${p.correspondingOld})`
         : p.title,
       sourceUrl: p.statute.legalSource?.sourceUrl,
     })),
-    ...matchedJudgments.slice(0, 3).map((j) => ({
+    ...matchedJudgments.map((j) => ({
       type: "JUDGMENT" as const,
       title: j.caseName,
       reference: `${j.court} (${j.year}) — ${j.primaryCitation}`,
       sourceUrl: j.originalUrl || j.legalSource?.sourceUrl,
     })),
-    ...matchedLessons.slice(0, 2).map((l) => ({
+    ...matchedLessons.slice(0, 1).map((l) => ({
       type: "LESSON" as const,
       title: l.title,
       reference: l.keyProvisions,
@@ -133,9 +205,9 @@ export async function retrieveVerifiedLegalContext(query: string) {
   ];
 
   return {
-    matchedProvisions: matchedProvisions.slice(0, 3),
-    matchedJudgments: matchedJudgments.slice(0, 3),
-    matchedLessons: matchedLessons.slice(0, 2),
+    matchedProvisions,
+    matchedJudgments,
+    matchedLessons,
     citations,
   };
 }

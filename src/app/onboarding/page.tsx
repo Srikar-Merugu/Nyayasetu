@@ -72,13 +72,35 @@ export default function OnboardingPage() {
       .catch(() => setLoading(false));
   }, []);
 
+  const selectedProgramme = programmes.find((p) => p.id === programmeId) || null;
   const matchingRegulations = regulations.filter(
-    (r) => r.universityId === universityId && (!programmeId || r.programmeId === programmeId)
+    (r) =>
+      r.academicYears.length > 0 &&
+      r.universityId === universityId &&
+      (!programmeId || r.programmeId === programmeId)
   );
+  const durationFallbackRegulations = regulations.filter(
+    (r) =>
+      r.academicYears.length > 0 &&
+      (!selectedProgramme ||
+        r.academicYears.length === selectedProgramme.durationYears)
+  );
+  const displayRegulations =
+    matchingRegulations.length > 0
+      ? matchingRegulations
+      : durationFallbackRegulations.length > 0
+      ? durationFallbackRegulations
+      : regulations.filter((r) => r.academicYears.length > 0);
+
   const selectedRegulation =
-    regulations.find((r) => r.id === regulationId) || matchingRegulations[0] || null;
+    regulations.find((r) => r.id === regulationId) ||
+    displayRegulations[0] ||
+    null;
   const availableYears = selectedRegulation?.academicYears || [];
-  const selectedYear = availableYears.find((y) => y.id === academicYearId) || availableYears[0] || null;
+  const selectedYear =
+    availableYears.find((y) => y.id === academicYearId) ||
+    availableYears[0] ||
+    null;
   const availableSemesters = selectedYear?.semesters || [];
 
   async function handleFinish() {
@@ -233,7 +255,7 @@ export default function OnboardingPage() {
                 Select the curriculum regulation applicable to your admission batch.
               </p>
               <div className="mt-5 space-y-3">
-                {(matchingRegulations.length > 0 ? matchingRegulations : regulations).map((r) => (
+                {displayRegulations.map((r) => (
                   <button
                     key={r.id}
                     type="button"
@@ -265,7 +287,10 @@ export default function OnboardingPage() {
                     <button
                       key={y.id}
                       type="button"
-                      onClick={() => setAcademicYearId(y.id)}
+                      onClick={() => {
+                        setAcademicYearId(y.id);
+                        setSemesterId(y.semesters[0]?.id || "");
+                      }}
                       className={`border p-4 text-left ${
                         (academicYearId || selectedYear?.id) === y.id
                           ? "border-[#0B192C] bg-[#F3F0E8]"
@@ -273,7 +298,9 @@ export default function OnboardingPage() {
                       }`}
                     >
                       <p className="font-serif text-lg font-bold text-[#0B192C]">{y.label}</p>
-                      <p className="text-xs text-[#6B7280]">Year {y.yearNumber}</p>
+                      <p className="text-xs text-[#6B7280]">
+                        Year {y.yearNumber} &bull; {y.semesters.map((s) => s.label).join(" / ")}
+                      </p>
                     </button>
                   ))
                 ) : (
