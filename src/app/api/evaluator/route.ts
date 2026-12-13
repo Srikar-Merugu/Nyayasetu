@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { evaluateAnswerWithRubric } from "@/lib/ai-service";
+import { evaluateAnswerWithAI } from "@/lib/ai-service";
 
 const evalSchema = z.object({
   subjectTitle: z.string().min(2),
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const result = evaluateAnswerWithRubric(parsed.data);
+  const result = await evaluateAnswerWithAI(parsed.data);
 
   const saved = await prisma.answerEvaluation.create({
     data: {
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
       suggestions: result.suggestions,
       relevantCases: result.relevantCases,
       improvedAnswer: result.improvedAnswer,
-      isDemoEvaluation: !process.env.OPENAI_API_KEY,
+      isDemoEvaluation: !result.isLiveAI,
     },
   });
 

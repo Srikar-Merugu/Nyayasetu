@@ -107,7 +107,7 @@ export function ExamRunner({
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2DFD7] pb-4">
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8C6D3F]">
-              {activeExam.mode} {activeExam.isSamplePaper ? "• Sample Practice Paper" : ""}
+              {activeExam.mode.replace("_", " ")}
             </span>
             <h2 className="font-serif text-2xl font-bold text-[#0B192C]">
               {activeExam.title}
@@ -214,13 +214,8 @@ export function ExamRunner({
             <div>
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold uppercase tracking-wider text-[#8C6D3F]">
-                  {ex.mode} &bull; {ex.subjectTitle}
+                  {ex.mode.replace("_", " ")} &bull; {ex.subjectTitle}
                 </span>
-                {ex.isSamplePaper && (
-                  <span className="bg-[#F3F0E8] px-2 py-0.5 text-[10px] font-semibold text-[#8C6D3F]">
-                    Sample Practice
-                  </span>
-                )}
               </div>
               <h2 className="mt-2 font-serif text-xl font-bold text-[#0B192C]">
                 {ex.title}

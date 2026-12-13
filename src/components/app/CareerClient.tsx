@@ -56,10 +56,10 @@ export function CareerClient({
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-serif text-2xl font-bold text-[#0B192C]">
-            Sample Internship &amp; Clerkship Tracker
+            Internship &amp; Clerkship Tracker
           </h2>
           <span className="text-xs text-[#6B7280]">
-            Educational sample listings — no placement guarantees
+            Track chambers, corporate, and judicial clerkship applications
           </span>
         </div>
 
@@ -70,7 +70,7 @@ export function CareerClient({
               <div key={opp.id} className="flex flex-col justify-between border border-[#D8D2C5] bg-white p-5">
                 <div>
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8C6D3F]">
-                    {opp.category} {opp.isSample ? "• Sample" : ""}
+                    {opp.category}
                   </span>
                   <h3 className="mt-1 font-serif text-lg font-bold text-[#0B192C]">
                     {opp.title}

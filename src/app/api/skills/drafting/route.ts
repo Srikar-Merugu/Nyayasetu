@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { reviewLegalDraftWithAI } from "@/lib/ai-service";
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -14,18 +15,21 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const hasFormalStructure =
-    /(to,|prayer|grounds|under instructions|whereas|notice|petition)/i.test(content);
+  const template = await prisma.draftingTemplate.findUnique({
+    where: { id: templateId },
+  });
 
-  const feedback = hasFormalStructure
-    ? "Good formal legal drafting structure. Ensure dates, party descriptions, statutory citations, and verification/signature blocks are complete."
-    : "Include standard Indian legal drafting headings (Cause Title / Addressee, Material Facts, Statutory Grounds, and Prayer/Demand clause).";
+  const feedback = await reviewLegalDraftWithAI({
+    templateTitle: template?.title || "Legal Draft",
+    category: template?.category || "LEGAL_DOCUMENT",
+    content,
+  });
 
   const submission = await prisma.draftSubmission.create({
     data: {
       userId: user.id,
       templateId,
-      title: title || "Legal Draft Practice",
+      title: title || template?.title || "Legal Draft Practice",
       content,
       feedback,
     },

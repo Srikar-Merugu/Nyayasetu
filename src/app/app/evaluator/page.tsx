@@ -113,9 +113,17 @@ export default function AnswerEvaluatorPage() {
               className="mt-1.5 w-full border border-[#D8D2C5] bg-[#FAF9F6] px-3 py-2 text-sm"
             >
               <option>Constitutional Law – I</option>
+              <option>Constitutional Law – II</option>
               <option>Law of Torts &amp; Consumer Protection</option>
               <option>Law of Contract – I</option>
+              <option>Law of Contract – II (Special Contracts)</option>
               <option>Criminal Law – I (BNS 2023)</option>
+              <option>Criminal Law – II (BNSS 2023)</option>
+              <option>Bharatiya Sakshya Adhiniyam, 2023 (Evidence)</option>
+              <option>Code of Civil Procedure, 1908</option>
+              <option>Family Law – I &amp; II</option>
+              <option>Company Law (Companies Act, 2013)</option>
+              <option>Jurisprudence &amp; Legal Method</option>
             </select>
           </div>
           <div>
@@ -176,7 +184,7 @@ export default function AnswerEvaluatorPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2DFD7] pb-4">
             <div>
               <span className="text-xs font-semibold uppercase tracking-wider text-[#8C6D3F]">
-                {result.isDemoEvaluation ? "Rubric Demo Evaluation" : "AI Rubric Evaluation"}
+                {result.isDemoEvaluation ? "IRAC & Statutory Rubric Evaluation" : "AI Rubric Evaluation"}
               </span>
               <h2 className="font-serif text-2xl font-bold text-[#0B192C]">
                 Estimated Score: {result.overallScore} / {result.targetMarks}

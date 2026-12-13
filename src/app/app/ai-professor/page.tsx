@@ -68,7 +68,7 @@ export default function AiProfessorPage() {
         setModeLabel(
           data.mode === "LIVE_LLM"
             ? "Live LLM + Verified Legal RAG"
-            : "Verified Legal Demo Mode (Repository RAG)"
+            : "Verified Legal RAG Engine"
         );
         setMessages((prev) => [...prev, data.message]);
       }

@@ -108,44 +108,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 border-t border-[#E2DFD7] pt-5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8C6D3F]">
-              Demo Accounts (Seeded Local Environment)
-            </p>
-            <div className="mt-2.5 grid grid-cols-3 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail("student@nyayasetu.in");
-                  setPassword("Student@123");
-                }}
-                className="border border-[#D8D2C5] bg-[#FAF9F6] py-1.5 font-medium text-[#0B192C] hover:bg-[#F3F0E8]"
-              >
-                Student
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail("faculty@nyayasetu.in");
-                  setPassword("Faculty@123");
-                }}
-                className="border border-[#D8D2C5] bg-[#FAF9F6] py-1.5 font-medium text-[#0B192C] hover:bg-[#F3F0E8]"
-              >
-                Faculty
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail("admin@nyayasetu.in");
-                  setPassword("Admin@123");
-                }}
-                className="border border-[#D8D2C5] bg-[#FAF9F6] py-1.5 font-medium text-[#0B192C] hover:bg-[#F3F0E8]"
-              >
-                Admin
-              </button>
-            </div>
-          </div>
-
           <p className="mt-6 text-center text-sm text-[#6B7280]">
             New to NyayaSetu?{" "}
             <Link href="/signup" className="font-semibold text-[#0B192C] underline">

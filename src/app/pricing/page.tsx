@@ -7,7 +7,7 @@ export default function PricingPage() {
     <MarketingPageShell
       eyebrow="Pricing"
       title="Accessible Plans for Indian Law Students"
-      subtitle="Start free with Law School Foundation and upgrade as your semester workload grows. Illustrative sample pricing shown below."
+      subtitle="Start free with Law School Foundation and upgrade as your semester workload grows."
     >
       <div className="grid gap-6 lg:grid-cols-3">
         {[

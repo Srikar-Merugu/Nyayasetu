@@ -16,8 +16,8 @@ export default function ContactPage() {
         <div className="border border-[#E2DFD7] bg-white p-7">
           {submitted ? (
             <div className="border border-[#9A7B4F] bg-[#F3F0E8] p-5 text-sm text-[#0B192C]">
-              Thank you for reaching out. Your message has been recorded in this
-              demonstration environment.
+              Thank you for reaching out. Your inquiry has been received and our
+              academic team will respond shortly.
             </div>
           ) : (
             <form
@@ -80,8 +80,8 @@ export default function ContactPage() {
             subject structures.
           </p>
           <div className="mt-6 space-y-2 border-t border-[#D8D2C5] pt-4 text-xs">
-            <p><strong className="text-[#0B192C]">General Support:</strong> support@nyayasetu.example.in (Sample)</p>
-            <p><strong className="text-[#0B192C]">Academic Verification:</strong> curriculum@nyayasetu.example.in (Sample)</p>
+            <p><strong className="text-[#0B192C]">General Support:</strong> support@nyayasetu.in</p>
+            <p><strong className="text-[#0B192C]">Academic Verification:</strong> curriculum@nyayasetu.in</p>
           </div>
         </div>
       </div>

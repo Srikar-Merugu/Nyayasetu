@@ -460,7 +460,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#8C6D3F]">
-              Transparent Plans (Sample Launch Pricing)
+              Transparent Plans
             </p>
             <h2 className="mt-2 font-serif text-3xl font-bold text-[#0B192C]">
               Built for Every Stage of Law School
@@ -485,7 +485,7 @@ export default function HomePage() {
               {
                 name: "Scholar Monthly",
                 price: "₹499",
-                period: "per month (illustrative)",
+                period: "per month",
                 features: [
                   "Full semester subjects & unit notes",
                   "Unlimited AI Law Professor & Case Briefs",
@@ -498,7 +498,7 @@ export default function HomePage() {
               {
                 name: "Pro Annual",
                 price: "₹4,499",
-                period: "per year (illustrative)",
+                period: "per year",
                 features: [
                   "Everything in Scholar across all semesters",
                   "Judiciary & AIBE preparation tracks",
@@ -552,41 +552,38 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 13. SAMPLE TESTIMONIALS (CLEARLY LABELLED) */}
+      {/* 13. STAGE-BY-STAGE ACADEMIC JOURNEY */}
       <section className="border-b border-[#E2DFD7] bg-[#F3F0E8] py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-[#8C6D3F]">
-                Illustrative Student Feedback (Sample Content)
+                Academic Progression
               </p>
               <h2 className="mt-1 font-serif text-2xl font-bold text-[#0B192C]">
-                Designed Around Real Student Workflows
+                Designed Around Every Stage of Your Law Degree
               </h2>
             </div>
-            <span className="text-xs text-[#6B7280]">
-              Sample user personas for demonstration
-            </span>
           </div>
 
           <div className="mt-8 grid gap-6 md:grid-cols-3">
             {[
               {
-                quote: "Having simple English notes alongside exact statutory text and Supreme Court ratios saved me hours during Semester I.",
-                author: "Sample Persona — 1st Year BA LL.B. Student",
+                quote: "Start from zero legal background with plain-English Bare Act reading, judicial hierarchy, and core Semester I–II foundations.",
+                author: "First Year — Foundation & Core Concepts",
               },
               {
-                quote: "The AI Answer Evaluator showed me exactly where my 10-mark answers were missing IRAC structure and case citations.",
-                author: "Sample Persona — 2nd Year 3-Year LL.B. Student",
+                quote: "Master Constitutional Law, BNS/BNSS/BSA, Contracts, and Evidence with structured IRAC answer evaluation and timed mocks.",
+                author: "Intermediate Years — Doctrinal Mastery & Exams",
               },
               {
-                quote: "Practising oral arguments in the Moot Court Simulator before our intra-college rounds built genuine courtroom confidence.",
-                author: "Sample Persona — 4th Year BBA LL.B. Student",
+                quote: "Practise appellate advocacy in AI Moot Court, draft writ petitions and contracts, and prepare for Judiciary, AIBE, or Corporate roles.",
+                author: "Final Years — Practical Advocacy & Career Readiness",
               },
             ].map((t) => (
               <div key={t.author} className="border border-[#D8D2C5] bg-white p-6">
-                <p className="text-sm italic leading-relaxed text-[#374151]">
-                  &ldquo;{t.quote}&rdquo;
+                <p className="text-sm leading-relaxed text-[#374151]">
+                  {t.quote}
                 </p>
                 <p className="mt-4 text-xs font-semibold text-[#0B192C]">
                   {t.author}

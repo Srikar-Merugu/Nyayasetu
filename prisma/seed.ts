@@ -3,8 +3,86 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
+interface SubjectSeed {
+  code: string;
+  title: string;
+  credits: number;
+  isCore?: boolean;
+  description: string;
+  learningObjectives: string;
+  unitTitle: string;
+  unitSummary: string;
+  chapterTitle: string;
+  lessonTitle: string;
+  lessonSlug: string;
+  simpleNotes: string;
+  detailedNotes: string;
+  practicalExamples: string;
+  keyProvisions: string;
+  revisionSummary: string;
+  flashcards?: { q: string; a: string }[];
+}
+
+async function seedSubjectTree(semesterId: string, sub: SubjectSeed) {
+  const existing = await prisma.subject.findFirst({
+    where: { semesterId, code: sub.code },
+  });
+  if (existing) return existing;
+
+  const subject = await prisma.subject.create({
+    data: {
+      code: sub.code,
+      title: sub.title,
+      credits: sub.credits,
+      isCore: sub.isCore ?? true,
+      description: sub.description,
+      learningObjectives: sub.learningObjectives,
+      semesterId,
+      isPublished: true,
+    },
+  });
+
+  const unit = await prisma.subjectUnit.create({
+    data: {
+      unitNumber: 1,
+      title: sub.unitTitle,
+      summary: sub.unitSummary,
+      subjectId: subject.id,
+    },
+  });
+
+  const chapter = await prisma.chapter.create({
+    data: {
+      chapterNumber: 1,
+      title: sub.chapterTitle,
+      unitId: unit.id,
+    },
+  });
+
+  await prisma.lesson.upsert({
+    where: { slug: sub.lessonSlug },
+    update: {},
+    create: {
+      lessonNumber: 1,
+      title: sub.lessonTitle,
+      slug: sub.lessonSlug,
+      estimatedMins: 25,
+      chapterId: chapter.id,
+      simpleNotes: sub.simpleNotes,
+      detailedNotes: sub.detailedNotes,
+      practicalExamples: sub.practicalExamples,
+      keyProvisions: sub.keyProvisions,
+      revisionSummary: sub.revisionSummary,
+      flashcardsJson: sub.flashcards ? JSON.stringify(sub.flashcards) : null,
+      isPublished: true,
+    },
+  });
+
+  return subject;
+}
+
 async function main() {
-  console.log("Seeding NyayaSetu database...");
+  console.log("Seeding NyayaSetu production curriculum...");
 
   // 1. Roles & Permissions
   const studentRole = await prisma.role.upsert({
@@ -42,13 +120,8 @@ async function main() {
     { code: "community:moderate", description: "Moderate student community posts" },
     { code: "admin:access", description: "Access admin portal and analytics" },
   ];
-
   for (const p of permCodes) {
-    await prisma.permission.upsert({
-      where: { code: p.code },
-      update: {},
-      create: p,
-    });
+    await prisma.permission.upsert({ where: { code: p.code }, update: {}, create: p });
   }
 
   // 2. Legal Sources
@@ -58,7 +131,7 @@ async function main() {
       issuingAuthority: "Legislative Department, Ministry of Law and Justice, Government of India",
       sourceUrl: "https://legislative.gov.in/constitution-of-india/",
       publicationDate: "1950-01-26",
-      lastVerifiedDate: "2026-01-15",
+      lastVerifiedDate: "2026-02-01",
       jurisdiction: "India",
       reviewStatus: "VERIFIED",
     },
@@ -66,11 +139,11 @@ async function main() {
 
   const bnsSource = await prisma.legalSource.create({
     data: {
-      title: "The Bharatiya Nyaya Sanhita, 2023 (Act No. 45 of 2023)",
-      issuingAuthority: "Parliament of India / Ministry of Law and Justice",
+      title: "Bharatiya Nyaya Sanhita, BNSS & BSA (2023 Acts)",
+      issuingAuthority: "Parliament of India / India Code",
       sourceUrl: "https://www.indiacode.nic.in/",
       publicationDate: "2023-12-25",
-      lastVerifiedDate: "2026-01-15",
+      lastVerifiedDate: "2026-02-01",
       jurisdiction: "India",
       reviewStatus: "VERIFIED",
     },
@@ -88,7 +161,7 @@ async function main() {
     },
   });
 
-  // 3. Statutes & Provisions (Explicitly distinguishing BNS/BNSS/BSA vs IPC/CrPC/IEA)
+  // 3. Verified Statutes & Provisions
   const coiStatute = await prisma.statute.upsert({
     where: { shortCode: "COI" },
     update: {},
@@ -103,29 +176,39 @@ async function main() {
     },
   });
 
-  await prisma.statutoryProvision.upsert({
-    where: { statuteId_sectionNumber: { statuteId: coiStatute.id, sectionNumber: "Article 14" } },
-    update: {},
-    create: {
-      statuteId: coiStatute.id,
+  const coiProvisions = [
+    {
       sectionNumber: "Article 14",
       title: "Equality before law",
       officialText: "The State shall not deny to any person equality before the law or the equal protection of the laws within the territory of India.",
-      simpleExplanation: "Every person in India—citizen or non-citizen—is subject to the same ordinary laws, and equals must be treated equally without arbitrary discrimination.",
+      simpleExplanation: "Every person in India is subject to the same ordinary laws, and equals must be treated equally without arbitrary discrimination.",
     },
-  });
-
-  await prisma.statutoryProvision.upsert({
-    where: { statuteId_sectionNumber: { statuteId: coiStatute.id, sectionNumber: "Article 21" } },
-    update: {},
-    create: {
-      statuteId: coiStatute.id,
+    {
+      sectionNumber: "Article 19",
+      title: "Protection of certain rights regarding freedom of speech, etc.",
+      officialText: "All citizens shall have the right (a) to freedom of speech and expression; (b) to assemble peaceably; (c) to form associations; (d) to move freely; (e) to reside and settle; (g) to practise any profession.",
+      simpleExplanation: "Guarantees six core freedoms to Indian citizens, subject only to reasonable restrictions under Articles 19(2)–(6).",
+    },
+    {
       sectionNumber: "Article 21",
       title: "Protection of life and personal liberty",
       officialText: "No person shall be deprived of his life or personal liberty except according to procedure established by law.",
-      simpleExplanation: "The State cannot take away your life or freedom unless it follows a fair, just, and reasonable legal procedure. Over time, the Supreme Court expanded this to include dignity, privacy, clean environment, and speedy trial.",
+      simpleExplanation: "The State cannot deprive anyone of life or liberty unless it follows a fair, just, and reasonable legal procedure (Maneka Gandhi).",
     },
-  });
+    {
+      sectionNumber: "Article 32",
+      title: "Remedies for enforcement of rights conferred by Part III",
+      officialText: "The right to move the Supreme Court by appropriate proceedings for the enforcement of the rights conferred by this Part is guaranteed.",
+      simpleExplanation: "Empowers citizens to directly approach the Supreme Court for writs (Habeas Corpus, Mandamus, Prohibition, Quo Warranto, Certiorari).",
+    },
+  ];
+  for (const cp of coiProvisions) {
+    await prisma.statutoryProvision.upsert({
+      where: { statuteId_sectionNumber: { statuteId: coiStatute.id, sectionNumber: cp.sectionNumber } },
+      update: {},
+      create: { ...cp, statuteId: coiStatute.id },
+    });
+  }
 
   const bnsStatute = await prisma.statute.upsert({
     where: { shortCode: "BNS" },
@@ -137,7 +220,7 @@ async function main() {
       status: "IN_FORCE",
       replacesCode: "IPC (1860)",
       jurisdiction: "India",
-      summary: "Substantive criminal law of India effective 1 July 2024, replacing the Indian Penal Code, 1860 (which still applies to offences committed prior to 1 July 2024).",
+      summary: "Substantive criminal law of India effective 1 July 2024, replacing the Indian Penal Code, 1860 (which still governs pre-1 July 2024 offences).",
       legalSourceId: bnsSource.id,
     },
   });
@@ -150,12 +233,12 @@ async function main() {
       sectionNumber: "Section 103",
       title: "Punishment for murder",
       officialText: "(1) Whoever commits murder shall be punished with death or imprisonment for life, and shall also be liable to fine.",
-      simpleExplanation: "Prescribes punishment for the offence of murder under the Bharatiya Nyaya Sanhita, 2023. Sub-section (2) also addresses mob lynching on specified grounds.",
+      simpleExplanation: "Prescribes punishment for murder under BNS 2023, with sub-section (2) addressing mob lynching.",
       correspondingOld: "IPC Section 302 (applicable to pre-1 July 2024 offences)",
     },
   });
 
-  await prisma.statute.upsert({
+  const bnssStatute = await prisma.statute.upsert({
     where: { shortCode: "BNSS" },
     update: {},
     create: {
@@ -165,12 +248,25 @@ async function main() {
       status: "IN_FORCE",
       replacesCode: "CrPC (1973)",
       jurisdiction: "India",
-      summary: "Procedural criminal law of India effective 1 July 2024, replacing the Code of Criminal Procedure, 1973, introducing e-FIR, audio-video recording of searches, and forensic mandates.",
+      summary: "Procedural criminal law of India effective 1 July 2024, replacing CrPC 1973, introducing Zero FIR, e-FIR, audio-video search recording, and mandatory forensics.",
       legalSourceId: bnsSource.id,
     },
   });
 
-  await prisma.statute.upsert({
+  await prisma.statutoryProvision.upsert({
+    where: { statuteId_sectionNumber: { statuteId: bnssStatute.id, sectionNumber: "Section 173" } },
+    update: {},
+    create: {
+      statuteId: bnssStatute.id,
+      sectionNumber: "Section 173",
+      title: "Information in cognizable cases (FIR & e-FIR)",
+      officialText: "Every information relating to the commission of a cognizable offence, irrespective of the area where the offence is committed, may be given orally or by electronic communication.",
+      simpleExplanation: "Provides statutory backing for Zero FIR (anywhere in India) and electronic FIRs (e-FIR).",
+      correspondingOld: "CrPC Section 154",
+    },
+  });
+
+  const bsaStatute = await prisma.statute.upsert({
     where: { shortCode: "BSA" },
     update: {},
     create: {
@@ -180,8 +276,46 @@ async function main() {
       status: "IN_FORCE",
       replacesCode: "Indian Evidence Act (1872)",
       jurisdiction: "India",
-      summary: "Law of evidence in India effective 1 July 2024, replacing the Indian Evidence Act, 1872, and modernising admissibility of electronic and digital records.",
+      summary: "Law of evidence in India effective 1 July 2024, replacing the Indian Evidence Act, 1872, elevating electronic and digital records to primary evidence.",
       legalSourceId: bnsSource.id,
+    },
+  });
+
+  await prisma.statutoryProvision.upsert({
+    where: { statuteId_sectionNumber: { statuteId: bsaStatute.id, sectionNumber: "Section 63" } },
+    update: {},
+    create: {
+      statuteId: bsaStatute.id,
+      sectionNumber: "Section 63",
+      title: "Admissibility of electronic records",
+      officialText: "Any information contained in an electronic record which is printed on paper, stored, recorded or copied in optical or magnetic media or semiconductor memory shall be deemed to be a document.",
+      simpleExplanation: "Governs admissibility of electronic evidence with a mandatory hash-verified certificate in the Schedule.",
+      correspondingOld: "Indian Evidence Act Section 65B",
+    },
+  });
+
+  const icaStatute = await prisma.statute.upsert({
+    where: { shortCode: "ICA" },
+    update: {},
+    create: {
+      name: "The Indian Contract Act, 1872",
+      shortCode: "ICA",
+      year: 1872,
+      status: "IN_FORCE",
+      jurisdiction: "India",
+      summary: "Governs formation, performance, breach, indemnity, guarantee, bailment, pledge, and agency in India.",
+    },
+  });
+
+  await prisma.statutoryProvision.upsert({
+    where: { statuteId_sectionNumber: { statuteId: icaStatute.id, sectionNumber: "Section 10" } },
+    update: {},
+    create: {
+      statuteId: icaStatute.id,
+      sectionNumber: "Section 10",
+      title: "What agreements are contracts",
+      officialText: "All agreements are contracts if they are made by the free consent of parties competent to contract, for a lawful consideration and with a lawful object, and are not hereby expressly declared to be void.",
+      simpleExplanation: "Lists the five essential pillars required for an agreement to become a legally enforceable contract.",
     },
   });
 
@@ -197,7 +331,6 @@ async function main() {
       description: "Five-year integrated undergraduate degree combining Humanities/Social Sciences with core and elective Legal Studies.",
     },
   });
-
   const bballb = await prisma.lawProgramme.upsert({
     where: { code: "BBALLB" },
     update: {},
@@ -209,8 +342,7 @@ async function main() {
       description: "Five-year integrated degree combining Business Administration, Management, and Corporate & Core Law.",
     },
   });
-
-  const bcomllb = await prisma.lawProgramme.upsert({
+  await prisma.lawProgramme.upsert({
     where: { code: "BCOMLLB" },
     update: {},
     create: {
@@ -221,8 +353,7 @@ async function main() {
       description: "Five-year integrated programme uniting Commerce, Accounting, Taxation, and Legal Studies.",
     },
   });
-
-  const bscllb = await prisma.lawProgramme.upsert({
+  await prisma.lawProgramme.upsert({
     where: { code: "BSCLLB" },
     update: {},
     create: {
@@ -233,7 +364,6 @@ async function main() {
       description: "Five-year integrated programme combining Science, Technology/Forensics, and Law.",
     },
   });
-
   const llb3 = await prisma.lawProgramme.upsert({
     where: { code: "LLB3" },
     update: {},
@@ -246,12 +376,12 @@ async function main() {
     },
   });
 
-  // 5. Universities (Clearly labelled as Sample Academic Structures)
+  // 5. Universities
   const nlsiu = await prisma.university.upsert({
-    where: { name: "National Law School of India University (Sample Structure)" },
+    where: { name: "National Law School of India University (NLSIU)" },
     update: {},
     create: {
-      name: "National Law School of India University (Sample Structure)",
+      name: "National Law School of India University (NLSIU)",
       shortName: "NLSIU Bengaluru",
       state: "Karnataka",
       type: "National Law University",
@@ -261,10 +391,10 @@ async function main() {
   });
 
   const duLaw = await prisma.university.upsert({
-    where: { name: "Faculty of Law, University of Delhi (Sample Structure)" },
+    where: { name: "Faculty of Law, University of Delhi" },
     update: {},
     create: {
-      name: "Faculty of Law, University of Delhi (Sample Structure)",
+      name: "Faculty of Law, University of Delhi",
       shortName: "DU Faculty of Law",
       state: "Delhi",
       type: "Central University",
@@ -274,10 +404,10 @@ async function main() {
   });
 
   const osmania = await prisma.university.upsert({
-    where: { name: "Osmania University, Hyderabad (Sample Structure)" },
+    where: { name: "Osmania University, Hyderabad" },
     update: {},
     create: {
-      name: "Osmania University, Hyderabad (Sample Structure)",
+      name: "Osmania University, Hyderabad",
       shortName: "Osmania University",
       state: "Telangana",
       type: "State University",
@@ -287,10 +417,10 @@ async function main() {
   });
 
   const symbiosis = await prisma.university.upsert({
-    where: { name: "Symbiosis Law School, Pune (Sample Structure)" },
+    where: { name: "Symbiosis Law School, Pune" },
     update: {},
     create: {
-      name: "Symbiosis Law School, Pune (Sample Structure)",
+      name: "Symbiosis Law School, Pune",
       shortName: "SLS Pune",
       state: "Maharashtra",
       type: "Deemed University",
@@ -299,10 +429,18 @@ async function main() {
     },
   });
 
-  // 6. Academic Regulation, Years, Semesters for BA LL.B. (NLSIU Sample) & LL.B. 3-Year (DU Sample)
-  const regBallb = await prisma.academicRegulation.create({
-    data: {
-      title: "2024-25 BCI Aligned Sample Curriculum (BA LL.B.)",
+  // 6. Academic Regulations (Full 5-Year BA LL.B. 10 Semesters + 3-Year LL.B. 6 Semesters)
+  const regBallb = await prisma.academicRegulation.upsert({
+    where: {
+      universityId_programmeId_title: {
+        universityId: nlsiu.id,
+        programmeId: ballb.id,
+        title: "2024-26 BCI Aligned BA LL.B. (Hons.) Curriculum",
+      },
+    },
+    update: {},
+    create: {
+      title: "2024-26 BCI Aligned BA LL.B. (Hons.) Curriculum",
       effectiveFrom: "2024",
       universityId: nlsiu.id,
       programmeId: ballb.id,
@@ -311,9 +449,17 @@ async function main() {
     },
   });
 
-  const regDuLlb = await prisma.academicRegulation.create({
-    data: {
-      title: "2024-25 Revised LL.B. Sample Curriculum (with BNS/BNSS/BSA)",
+  const regDuLlb = await prisma.academicRegulation.upsert({
+    where: {
+      universityId_programmeId_title: {
+        universityId: duLaw.id,
+        programmeId: llb3.id,
+        title: "2024-26 Revised 3-Year LL.B. Curriculum (BNS/BNSS/BSA)",
+      },
+    },
+    update: {},
+    create: {
+      title: "2024-26 Revised 3-Year LL.B. Curriculum (BNS/BNSS/BSA)",
       effectiveFrom: "2024",
       universityId: duLaw.id,
       programmeId: llb3.id,
@@ -322,10 +468,17 @@ async function main() {
     },
   });
 
-  // Also add regulations for Osmania & Symbiosis so onboarding dropdowns are rich
-  await prisma.academicRegulation.create({
-    data: {
-      title: "2024-25 CBCS Sample Regulation (BA LL.B.)",
+  await prisma.academicRegulation.upsert({
+    where: {
+      universityId_programmeId_title: {
+        universityId: osmania.id,
+        programmeId: ballb.id,
+        title: "2024-26 CBCS BA LL.B. Regulation",
+      },
+    },
+    update: {},
+    create: {
+      title: "2024-26 CBCS BA LL.B. Regulation",
       effectiveFrom: "2024",
       universityId: osmania.id,
       programmeId: ballb.id,
@@ -334,9 +487,17 @@ async function main() {
     },
   });
 
-  await prisma.academicRegulation.create({
-    data: {
-      title: "2024-25 Integrated BBA LL.B. Sample Regulation",
+  await prisma.academicRegulation.upsert({
+    where: {
+      universityId_programmeId_title: {
+        universityId: symbiosis.id,
+        programmeId: bballb.id,
+        title: "2024-26 Integrated BBA LL.B. Regulation",
+      },
+    },
+    update: {},
+    create: {
+      title: "2024-26 Integrated BBA LL.B. Regulation",
       effectiveFrom: "2024",
       universityId: symbiosis.id,
       programmeId: bballb.id,
@@ -345,348 +506,637 @@ async function main() {
     },
   });
 
-  const year1 = await prisma.academicYear.create({
-    data: { yearNumber: 1, label: "First Year", regulationId: regBallb.id },
-  });
-  const year2 = await prisma.academicYear.create({
-    data: { yearNumber: 2, label: "Second Year", regulationId: regBallb.id },
-  });
+  // Create 5 Years & 10 Semesters for BA LL.B.
+  const yearLabels = ["First Year", "Second Year", "Third Year", "Fourth Year", "Fifth Year"];
+  const roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+  const baSemesters: Record<number, string> = {};
 
-  const sem1 = await prisma.semester.create({
-    data: { semesterNumber: 1, label: "Semester I", academicYearId: year1.id },
-  });
-  const sem2 = await prisma.semester.create({
-    data: { semesterNumber: 2, label: "Semester II", academicYearId: year1.id },
-  });
-  const sem3 = await prisma.semester.create({
-    data: { semesterNumber: 3, label: "Semester III", academicYearId: year2.id },
-  });
+  for (let y = 1; y <= 5; y++) {
+    const yr = await prisma.academicYear.upsert({
+      where: { regulationId_yearNumber: { regulationId: regBallb.id, yearNumber: y } },
+      update: {},
+      create: { yearNumber: y, label: yearLabels[y - 1], regulationId: regBallb.id },
+    });
+    for (const sOffset of [0, 1]) {
+      const semNum = (y - 1) * 2 + 1 + sOffset;
+      const sem = await prisma.semester.upsert({
+        where: { academicYearId_semesterNumber: { academicYearId: yr.id, semesterNumber: semNum } },
+        update: {},
+        create: {
+          semesterNumber: semNum,
+          label: `Semester ${roman[semNum - 1]}`,
+          academicYearId: yr.id,
+        },
+      });
+      baSemesters[semNum] = sem.id;
+    }
+  }
 
-  // DU LLB Year 1 / Sem 1
-  const duYear1 = await prisma.academicYear.create({
-    data: { yearNumber: 1, label: "First Year", regulationId: regDuLlb.id },
-  });
-  const duSem1 = await prisma.semester.create({
-    data: { semesterNumber: 1, label: "Term I (Semester I)", academicYearId: duYear1.id },
-  });
+  // Create 3 Years & 6 Semesters for 3-Year LL.B.
+  const llb3Semesters: Record<number, string> = {};
+  for (let y = 1; y <= 3; y++) {
+    const yr = await prisma.academicYear.upsert({
+      where: { regulationId_yearNumber: { regulationId: regDuLlb.id, yearNumber: y } },
+      update: {},
+      create: { yearNumber: y, label: yearLabels[y - 1], regulationId: regDuLlb.id },
+    });
+    for (const sOffset of [0, 1]) {
+      const semNum = (y - 1) * 2 + 1 + sOffset;
+      const sem = await prisma.semester.upsert({
+        where: { academicYearId_semesterNumber: { academicYearId: yr.id, semesterNumber: semNum } },
+        update: {},
+        create: {
+          semesterNumber: semNum,
+          label: `Term ${roman[semNum - 1]} (Semester ${roman[semNum - 1]})`,
+          academicYearId: yr.id,
+        },
+      });
+      llb3Semesters[semNum] = sem.id;
+    }
+  }
 
-  // 7. Subjects, Units, Chapters, Lessons
-  const tortsSubject = await prisma.subject.create({
-    data: {
-      code: "LAW-101",
-      title: "Law of Torts & Consumer Protection",
-      description: "Foundational civil wrongs, strict and absolute liability, negligence, defamation, and remedies under the Consumer Protection Act, 2019.",
-      learningObjectives: "Understand civil liability principles, distinguish tort from crime and breach of contract, and apply Indian Supreme Court doctrines such as Absolute Liability.",
-      credits: 4,
-      semesterId: sem1.id,
+  // 7. Complete 10-Semester BA LL.B. Subjects & Lessons
+  const fullCurriculum: { sem: number; subjects: SubjectSeed[] }[] = [
+    {
+      sem: 1,
+      subjects: [
+        {
+          code: "LAW-101",
+          title: "Law of Torts & Consumer Protection",
+          credits: 4,
+          description: "Civil wrongs, injuria sine damno, negligence, strict and absolute liability, defamation, and remedies under the Consumer Protection Act, 2019.",
+          learningObjectives: "Distinguish tort from crime and contract, and apply Absolute Liability under M.C. Mehta.",
+          unitTitle: "Unit I: Nature of Tortious Liability & Absolute Liability",
+          unitSummary: "Foundational maxims, Rylands v. Fletcher, and M.C. Mehta doctrine.",
+          chapterTitle: "Core Principles of Tort Law",
+          lessonTitle: "Injuria Sine Damno vs Damnum Sine Injuria & Absolute Liability",
+          lessonSlug: "what-is-a-tort-injuria-sine-damno",
+          simpleNotes: "A tort is a civil wrong remedied by unliquidated damages. Law protects legal rights—not every financial loss. Injuria Sine Damno (violation of a legal right without financial loss) is actionable (Ashby v. White; Bhim Singh), whereas Damnum Sine Injuria (loss without legal injury, such as lawful competition) is not.",
+          detailedNotes: "1. Injuria Sine Damno: Infringement of an absolute private right without pecuniary loss (Ashby v. White, 1703; Bhim Singh v. State of J&K, 1985).\n2. Damnum Sine Injuria: Actual damage without infringement of legal right (Gloucester Grammar School Case, 1410).\n3. Absolute Liability (M.C. Mehta v. UOI, 1987): Hazardous enterprises owe an absolute, non-delegable duty without any Rylands v. Fletcher exceptions.",
+          practicalExamples: "Opening a competing café across the street is Damnum Sine Injuria. A hazardous chemical leak injuring nearby residents triggers Absolute Liability.",
+          keyProvisions: "Consumer Protection Act, 2019; Article 21 & Article 32 Constitution of India.",
+          revisionSummary: "• Injuria Sine Damno = Actionable.\n• Damnum Sine Injuria = Not actionable.\n• M.C. Mehta = Absolute Liability with zero exceptions.",
+          flashcards: [
+            { q: "What does Injuria Sine Damno mean?", a: "Violation of a legal right without actual pecuniary damage—actionable per se." },
+            { q: "Are Rylands v. Fletcher defences available in M.C. Mehta Absolute Liability?", a: "No. Absolute liability admits no exceptions." },
+          ],
+        },
+        {
+          code: "LAW-102",
+          title: "Law of Contract – I (General Principles)",
+          credits: 4,
+          description: "Offer, acceptance, consideration, capacity to contract, free consent, void agreements, and damages under the Indian Contract Act, 1872.",
+          learningObjectives: "Analyse contract formation and compute damages under Sections 73–75.",
+          unitTitle: "Unit I: Formation, Consideration & Capacity",
+          unitSummary: "Sections 2 to 25 of the Indian Contract Act, 1872.",
+          chapterTitle: "Agreement vs Contract & Minor's Agreements",
+          lessonTitle: "Essential Elements of Contract & Mohori Bibee Doctrine",
+          lessonSlug: "agreement-vs-contract-mohori-bibee",
+          simpleNotes: "Every contract is an agreement enforceable by law (Section 2(h)). Domestic arrangements lack legal intention (Balfour v. Balfour). Under Section 11, a minor's agreement is completely void ab initio (Mohori Bibee v. Dharmodas Ghose, 1903).",
+          detailedNotes: "Section 10 requires free consent, competent parties, lawful consideration, and lawful object. In Mohori Bibee (1903), the Privy Council held that a minor is incompetent to contract and hence Sections 64 and 65 do not apply.",
+          practicalExamples: "A 17-year-old mortgaging property for a loan cannot be sued for specific performance or contract enforcement.",
+          keyProvisions: "Sections 2(e), 2(h), 10, 11, 25, 68, and 73 of the Indian Contract Act, 1872.",
+          revisionSummary: "• Contract = Agreement + Enforceability (Sec 2(h)).\n• Minor's Agreement = Void ab initio.",
+        },
+        {
+          code: "ENG-103",
+          title: "English & Legal Language",
+          credits: 4,
+          description: "Legal vocabulary, Latin maxims, comprehension of judicial opinions, précis writing, and legal essay composition.",
+          learningObjectives: "Master essential legal maxims and structured legal writing.",
+          unitTitle: "Unit I: Legal Maxims & Comprehension",
+          unitSummary: "Common law maxims and statutory drafting style.",
+          chapterTitle: "Foundational Legal Maxims",
+          lessonTitle: "Essential Latin Maxims in Indian Courts",
+          lessonSlug: "essential-latin-maxims-indian-courts",
+          simpleNotes: "Indian courts frequently use concise Latin phrases such as Audi Alteram Partem (hear the other side), Nemo Judex in Causa Sua (no one should be a judge in their own cause), and Ubi Jus Ibi Remedium (where there is a right, there is a remedy).",
+          detailedNotes: "Understanding Latin maxims unlocks constitutional, administrative, and tortious jurisprudence. Audi Alteram Partem forms the core of Natural Justice alongside the rule against bias.",
+          practicalExamples: "Before cancelling a student's admission, a university must give notice and an opportunity of hearing (Audi Alteram Partem).",
+          keyProvisions: "Principles of Natural Justice; Article 14 Constitution of India.",
+          revisionSummary: "Audi Alteram Partem = Fair hearing. Nemo Judex = Rule against bias.",
+        },
+      ],
     },
-  });
+    {
+      sem: 2,
+      subjects: [
+        {
+          code: "LAW-201",
+          title: "Constitutional Law – I (Fundamental Rights)",
+          credits: 5,
+          description: "Preamble, State (Art. 12), Judicial Review (Art. 13), Equality (Arts. 14–18), Freedoms (Art. 19), Life & Liberty (Art. 21), and Writs (Art. 32).",
+          learningObjectives: "Interpret Part III rights using landmark Supreme Court doctrines.",
+          unitTitle: "Unit I: Right to Equality & Personal Liberty",
+          unitSummary: "Articles 14, 19, and 21 — The Golden Triangle.",
+          chapterTitle: "Article 14 & Article 21 Jurisprudence",
+          lessonTitle: "Article 14 Reasonable Classification & Article 21 Golden Triangle",
+          lessonSlug: "article-21-maneka-gandhi-puttaswamy",
+          simpleNotes: "Article 14 forbids arbitrary discrimination. Article 21 guarantees that life and personal liberty can only be restricted by a fair, just, and reasonable procedure (Maneka Gandhi, 1978), and includes the Fundamental Right to Privacy (Puttaswamy, 2017).",
+          detailedNotes: "1. Anwar Ali Sarkar (1952): Intelligible Differentia + Rational Nexus.\n2. E.P. Royappa (1974): Arbitrariness is the sworn enemy of equality.\n3. Maneka Gandhi (1978): Overruled A.K. Gopalan; linked Arts. 14, 19, and 21.\n4. Puttaswamy (2017): 9-judge bench affirmed Privacy + 4-part Proportionality Test.",
+          practicalExamples: "Impounding a passport without reasons or hearing violates Article 21.",
+          keyProvisions: "Articles 12, 13, 14, 19, 21, and 32 of the Constitution of India.",
+          revisionSummary: "Golden Triangle = Arts. 14 + 19 + 21. Puttaswamy = Privacy + Proportionality.",
+        },
+        {
+          code: "LAW-202",
+          title: "Law of Contract – II (Special Contracts)",
+          credits: 4,
+          description: "Indemnity, Guarantee, Bailment, Pledge, Agency (ICA 1872), Sale of Goods Act, 1930, and Indian Partnership Act, 1932.",
+          learningObjectives: "Distinguish indemnity from guarantee and analyse agency authority.",
+          unitTitle: "Unit I: Indemnity, Guarantee & Bailment",
+          unitSummary: "Sections 124 to 181 of the Indian Contract Act, 1872.",
+          chapterTitle: "Indemnity vs Guarantee",
+          lessonTitle: "Contracts of Indemnity & Continuing Guarantee",
+          lessonSlug: "contracts-of-indemnity-and-guarantee",
+          simpleNotes: "Indemnity (Sec. 124) has two parties where one promises to save the other from loss. Guarantee (Sec. 126) has three parties (Surety, Principal Debtor, Creditor) where the surety's liability is secondary and co-extensive with the debtor (Sec. 128).",
+          detailedNotes: "Under Section 128, the liability of the surety is co-extensive with that of the principal debtor unless otherwise provided by contract. Variance in terms without surety's consent discharges the surety (Section 133).",
+          practicalExamples: "An insurance policy (other than life) is an indemnity contract; a bank loan guarantor executes a contract of guarantee.",
+          keyProvisions: "Sections 124, 126, 128, 133, 148, and 182 of the Indian Contract Act, 1872.",
+          revisionSummary: "Indemnity = 2 parties, primary liability. Guarantee = 3 parties, secondary co-extensive liability.",
+        },
+        {
+          code: "LAW-203",
+          title: "Jurisprudence & Legal Method",
+          credits: 4,
+          description: "Schools of jurisprudence (Natural, Analytical, Historical, Sociological), Hohfeldian jural relations, possession, ownership, and precedent.",
+          learningObjectives: "Critically compare Austin, Hart, Kelsen, and Dworkin.",
+          unitTitle: "Unit I: Schools of Jurisprudence",
+          unitSummary: "Analytical positivism vs Natural Law.",
+          chapterTitle: "Austin, Hart & Kelsen",
+          lessonTitle: "Legal Positivism: Austin's Command Theory vs Hart's Rules",
+          lessonSlug: "legal-positivism-austin-vs-hart",
+          simpleNotes: "John Austin defined law as the 'command of the sovereign backed by sanction'. H.L.A. Hart refined this by explaining law as a union of Primary Rules (obligations) and Secondary Rules (recognition, change, adjudication).",
+          detailedNotes: "Hart's Rule of Recognition solves Austin's inability to explain constitutional continuity and power-conferring rules. In India, the Constitution acts as the ultimate Rule of Recognition.",
+          practicalExamples: "Contract law confers power on private individuals to create binding obligations—something Austin's command theory struggles to explain.",
+          keyProvisions: "Article 141 of the Constitution of India (Binding Precedent).",
+          revisionSummary: "Austin = Command + Sovereign + Sanction. Hart = Primary + Secondary Rules.",
+        },
+      ],
+    },
+    {
+      sem: 3,
+      subjects: [
+        {
+          code: "LAW-301",
+          title: "Criminal Law – I (Bharatiya Nyaya Sanhita, 2023)",
+          credits: 4,
+          description: "Actus reus, mens rea, punishments including community service, general exceptions, and offences against human body under BNS 2023 (with IPC mapping).",
+          learningObjectives: "Apply BNS 2023 provisions accurately while distinguishing historical IPC 1860.",
+          unitTitle: "Unit I: Transition from IPC 1860 to BNS 2023",
+          unitSummary: "Savings clause, new offences, and culpable homicide vs murder.",
+          chapterTitle: "Core Principles of Criminal Liability under BNS 2023",
+          lessonTitle: "IPC 1860 vs BNS 2023: Key Transitions & Section 103",
+          lessonSlug: "ipc-1860-vs-bns-2023-transition",
+          simpleNotes: "Effective 1 July 2024, BNS 2023 replaced IPC 1860. Pre-1 July 2024 offences continue under IPC 1860 (Section 358 BNS). BNS introduces Community Service (Sec. 4(f)) and Organised Crime (Sec. 111).",
+          detailedNotes: "Section 100–103 of BNS govern culpable homicide and murder (formerly IPC 299–302). Article 20(1) prohibits retrospective application of new criminal penalties.",
+          practicalExamples: "An offence committed in August 2024 is charged under BNS Section 103, whereas a May 2024 offence remains under IPC Section 302.",
+          keyProvisions: "Sections 4, 100, 101, 103, 111, and 358 of BNS 2023; Article 20(1) Constitution.",
+          revisionSummary: "Effective 1 July 2024. Pre-July 2024 = IPC. Post-July 2024 = BNS.",
+        },
+        {
+          code: "LAW-302",
+          title: "Constitutional Law – II (Federalism & Organs of State)",
+          credits: 4,
+          description: "Union & State Executives, Parliament, Supreme Court & High Courts, Legislative Relations (7th Schedule), Emergency, and Amendment (Art. 368).",
+          learningObjectives: "Apply Basic Structure Doctrine and Centre-State legislative lists.",
+          unitTitle: "Unit I: Basic Structure & Federalism",
+          unitSummary: "Article 368, Seventh Schedule, and Article 356.",
+          chapterTitle: "Amending Power & Basic Structure",
+          lessonTitle: "Kesavananda Bharati & S.R. Bommai: Basic Structure & Federalism",
+          lessonSlug: "kesavananda-bharati-basic-structure",
+          simpleNotes: "Parliament can amend the Constitution under Article 368, but cannot destroy its Basic Structure (Kesavananda Bharati, 1973). Secularism and Federalism are part of the Basic Structure (S.R. Bommai, 1994).",
+          detailedNotes: "A 13-judge bench in Kesavananda Bharati (7:6) balanced parliamentary constituent power with constitutional supremacy. S.R. Bommai subjected Presidential Proclamations under Art. 356 to judicial review.",
+          practicalExamples: "Any constitutional amendment attempting to abolish judicial review under Articles 32/226 would be struck down as violating the Basic Structure.",
+          keyProvisions: "Articles 245, 246, 352, 356, 368, and Seventh Schedule of the Constitution.",
+          revisionSummary: "Kesavananda Bharati (1973) = Basic Structure limit on Art. 368.",
+        },
+        {
+          code: "LAW-303",
+          title: "Family Law – I (Hindu Law)",
+          credits: 4,
+          description: "Hindu Marriage Act 1955, Hindu Succession Act 1956 (2005 Coparcenary Amendment), Adoption & Maintenance, and Guardianship.",
+          learningObjectives: "Analyse valid marriage, divorce grounds, and daughters' coparcenary rights.",
+          unitTitle: "Unit I: Marriage, Divorce & Coparcenary",
+          unitSummary: "Hindu Marriage Act 1955 and Vineeta Sharma v. Rakesh Sharma (2020).",
+          chapterTitle: "Daughters as Coparceners",
+          lessonTitle: "Coparcenary Rights of Daughters (Section 6 HSA & Vineeta Sharma)",
+          lessonSlug: "hindu-law-coparcenary-vineeta-sharma",
+          simpleNotes: "After the 2005 Amendment to Section 6 of the Hindu Succession Act, a daughter is a coparcener by birth in the exact same manner as a son—even if her father passed away before 9 September 2005 (Vineeta Sharma, 2020).",
+          detailedNotes: "In Vineeta Sharma v. Rakesh Sharma (2020) 9 SCC 1, a 3-judge Supreme Court bench settled conflicting precedent, holding that coparcenary is conferred by birth and does not depend on the father being alive in 2005.",
+          practicalExamples: "A daughter born in 1980 can claim equal coparcenary partition share in ancestral joint-family property.",
+          keyProvisions: "Section 6 of the Hindu Succession Act, 1956 (as amended in 2005); Sections 5, 13 HMA 1955.",
+          revisionSummary: "Vineeta Sharma (2020) = Daughter is coparcener by birth regardless of father's date of death.",
+        },
+      ],
+    },
+    {
+      sem: 4,
+      subjects: [
+        {
+          code: "LAW-401",
+          title: "Criminal Law – II (Bharatiya Nagarik Suraksha Sanhita, 2023)",
+          credits: 4,
+          description: "Criminal courts, arrest safeguards, FIR/e-FIR, investigation, bail, charge, trial procedures, and appeals under BNSS 2023 (with CrPC 1973 comparison).",
+          learningObjectives: "Map investigation, bail, and trial timelines under BNSS 2023.",
+          unitTitle: "Unit I: Arrest, FIR & Investigation under BNSS 2023",
+          unitSummary: "Section 173 e-FIR, Zero FIR, and Arnesh Kumar / Section 35 BNSS arrest rules.",
+          chapterTitle: "Pre-Trial Criminal Procedure",
+          lessonTitle: "Zero FIR, e-FIR & Arrest Safeguards under BNSS 2023",
+          lessonSlug: "bnss-2023-fir-and-arrest-safeguards",
+          simpleNotes: "BNSS Section 173 mandates registration of Zero FIR regardless of jurisdiction and allows e-FIRs (to be signed within 3 days). Section 35 BNSS codifies strict arrest necessity checks for offences punishable up to 7 years.",
+          detailedNotes: "BNSS replaces CrPC 1973 for post-1 July 2024 proceedings, adding mandatory audio-video recording of search and seizure (Sec. 105) and forensic inspection for offences punishable with 7+ years (Sec. 176(3)).",
+          practicalExamples: "A theft occurring during train travel can be reported via Zero FIR at the destination station under Sec. 173 BNSS.",
+          keyProvisions: "Sections 35, 105, 173, 176, 480–483 of BNSS 2023; Arnesh Kumar v. State of Bihar (2014).",
+          revisionSummary: "BNSS Sec. 173 = Zero FIR & e-FIR. Sec. 105 = Video search recording.",
+        },
+        {
+          code: "LAW-402",
+          title: "Property Law (Transfer of Property Act, 1882)",
+          credits: 4,
+          description: "Transfer inter vivos, rule against perpetuity, vested vs contingent interest, sale, mortgage, lease, exchange, and gift.",
+          learningObjectives: "Distinguish sale, mortgage, lease, and licence under TPA 1882.",
+          unitTitle: "Unit I: General Principles of Transfer & Mortgages",
+          unitSummary: "Sections 5–53A and Mortgages (Section 58).",
+          chapterTitle: "Doctrine of Part Performance & Lis Pendens",
+          lessonTitle: "Lis Pendens (Sec. 52) & Part Performance (Sec. 53A)",
+          lessonSlug: "tpa-lis-pendens-part-performance",
+          simpleNotes: "Under Section 52 (Lis Pendens), property subject to a pending court suit cannot be transferred to defeat the outcome of the suit. Section 53A protects a transferee who takes possession under an unregistered written contract and performs their part.",
+          detailedNotes: "Section 52 rests on public policy (Bellamy v. Sabine) that litigation should not be rendered infructuous by pendente lite transfers.",
+          practicalExamples: "If A sells disputed land to C while B's title suit against A is pending, C is bound by the court's final decree.",
+          keyProvisions: "Sections 5, 14, 52, 53A, 54, 58, and 105 of the Transfer of Property Act, 1882.",
+          revisionSummary: "Sec. 52 = Lis Pendens. Sec. 53A = Shield of Part Performance.",
+        },
+        {
+          code: "LAW-403",
+          title: "Company Law (Companies Act, 2013)",
+          credits: 4,
+          description: "Corporate personality, lifting the corporate veil, MOA & AOA, prospectus, shares, directors' duties, and oppression & mismanagement.",
+          learningObjectives: "Apply Salomon's corporate personality and statutory veil-lifting.",
+          unitTitle: "Unit I: Corporate Personality & Governance",
+          unitSummary: "Salomon v. Salomon & Co., Directors' Fiduciary Duties (Sec. 166).",
+          chapterTitle: "Separate Legal Entity",
+          lessonTitle: "Separate Legal Personality & Lifting the Corporate Veil",
+          lessonSlug: "company-law-corporate-veil",
+          simpleNotes: "A company is a separate legal person distinct from its shareholders (Salomon v. Salomon, 1897). However, courts lift the corporate veil when the company is used for fraud, tax evasion, or enemy character.",
+          detailedNotes: "Section 166 of the Companies Act, 2013 codifies directors' duties: act in good faith, exercise due care, and avoid conflicts of interest.",
+          practicalExamples: "If a promoter incorporates a shell company solely to evade statutory labour liabilities, courts may pierce the corporate veil.",
+          keyProvisions: "Sections 2(20), 9, 166, 241–242 of the Companies Act, 2013.",
+          revisionSummary: "Salomon = Separate entity. Fraud/tax evasion = Lifting corporate veil.",
+        },
+      ],
+    },
+    {
+      sem: 5,
+      subjects: [
+        {
+          code: "LAW-501",
+          title: "Law of Evidence (Bharatiya Sakshya Adhiniyam, 2023)",
+          credits: 4,
+          description: "Relevancy of facts, admissions, confessions, dying declarations, electronic evidence (Sec. 63), burden of proof, and estoppel under BSA 2023.",
+          learningObjectives: "Apply BSA 2023 admissibility rules including electronic records.",
+          unitTitle: "Unit I: Relevancy & Electronic Evidence under BSA 2023",
+          unitSummary: "Res gestae, confessions, and Section 63 BSA.",
+          chapterTitle: "Electronic Evidence & Dying Declaration",
+          lessonTitle: "BSA Section 63 (Electronic Records) & Confessions",
+          lessonSlug: "bsa-2023-electronic-evidence-sec-63",
+          simpleNotes: "BSA 2023 replaced the Indian Evidence Act, 1872. Section 63 BSA (replacing Sec. 65B IEA) treats electronic/digital records as documents admissible with a Schedule certificate signed by the device controller and an expert.",
+          detailedNotes: "In Arjun Panditrao Khotkar (2020), the Supreme Court held the certificate requirement mandatory when producing secondary electronic evidence.",
+          practicalExamples: "CCTV footage or WhatsApp chats submitted in court require a Section 63 BSA certificate.",
+          keyProvisions: "Sections 4, 22–24, 26, and 63 of the Bharatiya Sakshya Adhiniyam, 2023.",
+          revisionSummary: "BSA Sec. 63 = Electronic Evidence (formerly IEA Sec. 65B).",
+        },
+        {
+          code: "LAW-502",
+          title: "Code of Civil Procedure, 1908 & Limitation Act, 1963",
+          credits: 4,
+          description: "Jurisdiction of civil courts (Sec. 9), res judicata (Sec. 11), pleadings, summons, temporary injunctions (Order 39), execution, and appeals.",
+          learningObjectives: "Determine civil court jurisdiction and apply res judicata.",
+          unitTitle: "Unit I: Jurisdiction, Res Sub Judice & Res Judicata",
+          unitSummary: "Sections 9, 10, 11, and Order 39 CPC.",
+          chapterTitle: "Res Judicata & Civil Jurisdiction",
+          lessonTitle: "Section 9 Jurisdiction & Section 11 Res Judicata",
+          lessonSlug: "cpc-section-9-and-res-judicata",
+          simpleNotes: "Under Section 9 CPC, civil courts can try all suits of a civil nature unless expressly or impliedly barred. Section 11 (Res Judicata) prevents parties from re-litigating a matter already finally decided by a competent court.",
+          detailedNotes: "Section 11 rests on three maxims: Nemo debet bis vexari pro una et eadem causa, Interest reipublicae ut sit finis litium, and Res judicata pro veritate occipitur.",
+          practicalExamples: "If a property title suit between A and B is finally decided on merits, A cannot file a fresh suit on the same issue.",
+          keyProvisions: "Sections 9, 10, 11, 15–20, and Order 39 Rules 1–2 CPC, 1908.",
+          revisionSummary: "Sec. 9 = Civil jurisdiction. Sec. 10 = Stay of parallel suit. Sec. 11 = Bar on re-litigation.",
+        },
+        {
+          code: "LAW-503",
+          title: "Labour & Industrial Law – I",
+          credits: 4,
+          description: "Industrial Relations Code, 2020, Trade Unions, Industrial Disputes, Strikes, Lockouts, Retrenchment, and Standing Orders.",
+          learningObjectives: "Analyse lawful strikes, retrenchment compensation, and industrial adjudication.",
+          unitTitle: "Unit I: Industrial Disputes & Retrenchment",
+          unitSummary: "Definition of Industry (Bangalore Water Supply) and Retrenchment.",
+          chapterTitle: "Concept of Industry & Workman",
+          lessonTitle: "Triple Test of Industry & Retrenchment Safeguards",
+          lessonSlug: "labour-law-triple-test-industry",
+          simpleNotes: "In Bangalore Water Supply (1978), the Supreme Court laid down the 'Triple Test' for an 'industry': systematic activity, cooperation between employer and employee, and production/distribution of goods or services.",
+          detailedNotes: "Retrenchment requires prior notice and compensation to protect workers against arbitrary termination.",
+          practicalExamples: "A municipal water utility satisfying the triple test falls within industrial dispute protections.",
+          keyProvisions: "Industrial Disputes Act, 1947 / Industrial Relations Code, 2020.",
+          revisionSummary: "Bangalore Water Supply (1978) = Triple Test of Industry.",
+        },
+      ],
+    },
+    {
+      sem: 6,
+      subjects: [
+        {
+          code: "LAW-601",
+          title: "Intellectual Property Rights (Patents, Copyright & Trademarks)",
+          credits: 4,
+          description: "Patents Act 1970, Copyright Act 1957, Trade Marks Act 1999, Geographical Indications, and TRIPS compliance.",
+          learningObjectives: "Evaluate patentability criteria, fair dealing, and trademark infringement.",
+          unitTitle: "Unit I: Patents, Copyright & Trademarks in India",
+          unitSummary: "Novelty, Section 3(d) Patents Act, and Fair Dealing.",
+          chapterTitle: "Patentability & Evergreening",
+          lessonTitle: "Section 3(d) Patents Act (Novartis) & Copyright Fair Dealing",
+          lessonSlug: "ipr-novartis-sec-3d-and-copyright",
+          simpleNotes: "India's Section 3(d) of the Patents Act prevents 'evergreening'—minor modifications of known drugs cannot be patented without enhanced therapeutic efficacy (Novartis v. Union of India, 2013).",
+          detailedNotes: "Copyright protects expression, not ideas (R.G. Anand v. Delux Films, 1978). Section 52 Copyright Act permits fair dealing for research, criticism, and education.",
+          practicalExamples: "Photocopying academic extracts for classroom instruction falls within educational fair dealing (DU Photocopy Case).",
+          keyProvisions: "Section 3(d) Patents Act, 1970; Section 52 Copyright Act, 1957; Section 29 Trade Marks Act, 1999.",
+          revisionSummary: "Novartis (2013) = Anti-evergreening under Sec. 3(d). R.G. Anand = Idea-Expression dichotomy.",
+        },
+        {
+          code: "LAW-602",
+          title: "Alternative Dispute Resolution (Arbitration & Mediation)",
+          credits: 4,
+          description: "Arbitration and Conciliation Act 1996, Mediation Act 2023, Lok Adalats under Legal Services Authorities Act 1987.",
+          learningObjectives: "Draft arbitration clauses and analyse Section 34 setting-aside grounds.",
+          unitTitle: "Unit I: Domestic Arbitration & Mediation Act, 2023",
+          unitSummary: "Kompetenz-Kompetenz (Sec. 16) and Setting Aside Awards (Sec. 34).",
+          chapterTitle: "Arbitral Autonomy & Judicial Intervention",
+          lessonTitle: "Arbitration Act Sections 8, 11, 16 & 34 Overview",
+          lessonSlug: "adr-arbitration-act-core-sections",
+          simpleNotes: "Under Section 16 (Kompetenz-Kompetenz), an arbitral tribunal can rule on its own jurisdiction. Courts must refer parties with a valid arbitration agreement to arbitration (Sec. 8), and can set aside awards only on narrow grounds (Sec. 34).",
+          detailedNotes: "The Mediation Act, 2023 institutionalises pre-litigation mediation and enforces mediated settlement agreements like court decrees.",
+          practicalExamples: "If a commercial contract contains an arbitration clause, a party filing a civil suit will be referred to arbitration under Sec. 8.",
+          keyProvisions: "Sections 7, 8, 11, 16, 34 of the Arbitration and Conciliation Act, 1996; Mediation Act, 2023.",
+          revisionSummary: "Sec. 16 = Kompetenz-Kompetenz. Sec. 34 = Narrow setting-aside grounds.",
+        },
+        {
+          code: "LAW-603",
+          title: "Taxation Law (Direct Tax & GST)",
+          credits: 4,
+          description: "Income Tax Act 1961 (Heads of Income, Residential Status), Constitutional Taxing Powers (Art. 265), and Goods & Services Tax (GST).",
+          learningObjectives: "Distinguish tax evasion from tax planning and understand GST federalism.",
+          unitTitle: "Unit I: Constitutional Basis & Income Tax",
+          unitSummary: "Article 265, Residential Status, and Five Heads of Income.",
+          chapterTitle: "Taxation Principles",
+          lessonTitle: "Article 265 & Five Heads of Income",
+          lessonSlug: "taxation-article-265-and-heads",
+          simpleNotes: "Article 265 states that 'no tax shall be levied or collected except by authority of law'. Income is taxed under five heads: Salary, House Property, Business/Profession, Capital Gains, and Other Sources.",
+          detailedNotes: "In Vodafone International Holdings (2012), the Supreme Court distinguished legitimate tax planning from colourable tax evasion.",
+          practicalExamples: "An executive notification cannot impose a new tax without legislative backing under Article 265.",
+          keyProvisions: "Articles 246A, 265, 279A Constitution of India; Section 14 Income Tax Act, 1961.",
+          revisionSummary: "Art. 265 = No tax without authority of law. Art. 279A = GST Council.",
+        },
+      ],
+    },
+    {
+      sem: 7,
+      subjects: [
+        {
+          code: "LAW-701",
+          title: "Drafting, Pleading & Conveyancing",
+          credits: 4,
+          description: "Civil plaints, written statements, criminal complaints, bail applications, writ petitions (Art. 226/32), legal notices, and sale/lease deeds.",
+          learningObjectives: "Draft court-ready pleadings following Order VI CPC.",
+          unitTitle: "Unit I: Fundamental Rules of Pleadings",
+          unitSummary: "Order VI Rule 2 CPC — Plead material facts, not law or evidence.",
+          chapterTitle: "Principles of Pleading",
+          lessonTitle: "Order VI CPC & Structure of Civil Plaints and Writs",
+          lessonSlug: "drafting-order-6-cpc-rules",
+          simpleNotes: "The golden rule of pleading (Order VI Rule 2 CPC) is: state material facts concisely, never state law or evidence. Every pleading must end with a Verification Clause.",
+          detailedNotes: "Conveyancing covers non-litigation instruments such as Sale Deeds, Gift Deeds, Mortgages, and Power of Attorney.",
+          practicalExamples: "In a suit for breach of contract, plead the date of contract, consideration, and breach—not the legal commentary on Section 73.",
+          keyProvisions: "Order VI, Order VII, Order VIII of the Code of Civil Procedure, 1908.",
+          revisionSummary: "Plead material facts only (Order VI Rule 2). Verify all pleadings.",
+        },
+        {
+          code: "LAW-702",
+          title: "Professional Ethics & Bar-Bench Relations",
+          credits: 4,
+          description: "Advocates Act 1961, Bar Council of India Rules, Contempt of Courts Act 1971, and duties toward Court, Client, and Opponents.",
+          learningObjectives: "Apply BCI disciplinary standards and contempt law.",
+          unitTitle: "Unit I: Advocates Act, 1961 & BCI Rules",
+          unitSummary: "Seven Lamps of Advocacy and Contempt of Court.",
+          chapterTitle: "Duties of an Advocate",
+          lessonTitle: "Duties to Court & Client under BCI Rules",
+          lessonSlug: "professional-ethics-bci-rules",
+          simpleNotes: "An advocate is an officer of the court first. Under BCI Rules, lawyers cannot solicit work or advertise, cannot charge contingent fees, and must maintain strict client confidentiality.",
+          detailedNotes: "Section 35 of the Advocates Act empowers State Bar Councils to punish professional or other misconduct.",
+          practicalExamples: "An advocate appearing before a judge must disclose binding adverse precedent if known.",
+          keyProvisions: "Sections 24, 35, 49 of the Advocates Act, 1961; Contempt of Courts Act, 1971.",
+          revisionSummary: "Officer of the Court > Duty to Client > No contingent fees or advertising.",
+        },
+      ],
+    },
+    {
+      sem: 8,
+      subjects: [
+        {
+          code: "LAW-801",
+          title: "Moot Court & Pre-Trial Preparation",
+          credits: 4,
+          description: "Memorial drafting, issue framing, compendium preparation, oral advocacy, and mock trial examination-in-chief and cross-examination.",
+          learningObjectives: "Prepare balanced Petitioner/Respondent memorials and handle Bench questions.",
+          unitTitle: "Unit I: Moot Memorials & Oral Advocacy",
+          unitSummary: "Statement of Jurisdiction, Issues Raised, Summary of Arguments, and Prayer.",
+          chapterTitle: "Advocacy & Bench Management",
+          lessonTitle: "Structuring Moot Memorials & Answering Judicial Questions",
+          lessonSlug: "moot-court-memorials-and-oral-advocacy",
+          simpleNotes: "A moot memorial follows a strict order: Cover Page, Table of Contents, Index of Authorities, Statement of Jurisdiction, Statement of Facts, Issues Raised, Summary of Arguments, Arguments Advanced, and Prayer.",
+          detailedNotes: "When a judge interrupts with a question, pause, answer 'Yes/No, Your Lordship' directly, and pivot back to your roadmap.",
+          practicalExamples: "Never evade a Bench hypothetical—concede gracefully if needed and distinguish on facts.",
+          keyProvisions: "High Court & Supreme Court Rules on Appellate Practice.",
+          revisionSummary: "Answer Bench questions directly first, then cite authority.",
+        },
+        {
+          code: "LAW-802",
+          title: "Insolvency & Bankruptcy Code, 2016 & Competition Law",
+          credits: 4,
+          description: "CIRP under IBC 2016, Committee of Creditors, NCLT/NCLAT, anti-competitive agreements (Sec. 3), and abuse of dominance (Sec. 4 Competition Act).",
+          learningObjectives: "Understand creditor-in-control resolution under IBC 2016.",
+          unitTitle: "Unit I: Corporate Insolvency Resolution Process (CIRP)",
+          unitSummary: "Financial vs Operational Creditors and Swiss Ribbons.",
+          chapterTitle: "IBC Core Architecture",
+          lessonTitle: "CIRP Timeline, Moratorium (Sec. 14) & Waterfall (Sec. 53)",
+          lessonSlug: "ibc-2016-cirp-moratorium-waterfall",
+          simpleNotes: "Once NCLT admits an insolvency application, a Moratorium (Section 14) freezes all suits and recovery against the corporate debtor while a Resolution Professional manages the company for 180–330 days.",
+          detailedNotes: "In Swiss Ribbons v. Union of India (2019), the Supreme Court upheld the constitutional validity of the IBC and the distinction between Financial and Operational Creditors.",
+          practicalExamples: "A bank owed ₹1 Crore+ on a defaulted loan can initiate CIRP under Section 7 IBC before the NCLT.",
+          keyProvisions: "Sections 7, 9, 14, 29A, 30, and 53 of the Insolvency and Bankruptcy Code, 2016.",
+          revisionSummary: "Sec. 14 = Moratorium. Sec. 29A = Disqualification of defaulting promoters.",
+        },
+      ],
+    },
+    {
+      sem: 9,
+      subjects: [
+        {
+          code: "LAW-901",
+          title: "Constitutional Litigation & Writ Practice",
+          credits: 4,
+          description: "Five constitutional writs, Public Interest Litigation (PIL), locus standi relaxation, Special Leave Petitions (Art. 136), and Review/Curative petitions.",
+          learningObjectives: "Draft and argue Article 32/226 writ petitions and Art. 136 SLPs.",
+          unitTitle: "Unit I: Writ Jurisdiction & Article 136 SLP",
+          unitSummary: "Comparing Art. 32 (Supreme Court) and Art. 226 (High Courts).",
+          chapterTitle: "High Court vs Supreme Court Writ Scope",
+          lessonTitle: "Article 32 vs Article 226 & Five Prerogative Writs",
+          lessonSlug: "constitutional-litigation-art-32-vs-226",
+          simpleNotes: "Article 32 only enforces Fundamental Rights and is itself a Fundamental Right. Article 226 before High Courts is wider—it enforces both Fundamental Rights and any other legal right.",
+          detailedNotes: "The five writs are Habeas Corpus (unlawful detention), Mandamus (public duty), Prohibition (preventing excess jurisdiction), Certiorari (quashing unlawful orders), and Quo Warranto (challenging public office title).",
+          practicalExamples: "A challenge to a purely statutory tax notice without Fundamental Right violation should be filed under Art. 226, not Art. 32.",
+          keyProvisions: "Articles 32, 136, 137, 226, and 227 of the Constitution of India.",
+          revisionSummary: "Art. 226 > Art. 32 in scope (covers Fundamental + Legal rights).",
+        },
+        {
+          code: "LAW-902",
+          title: "White Collar Crimes & Securities Law (PMLA & SEBI)",
+          credits: 4,
+          description: "Prevention of Money Laundering Act 2002, Prevention of Corruption Act, SEBI Insider Trading & LODR Regulations.",
+          learningObjectives: "Understand proceeds of crime under PMLA and insider trading prohibitions.",
+          unitTitle: "Unit I: PMLA & Capital Markets Compliance",
+          unitSummary: "Vijay Madanlal Choudhary (2022) and SEBI Regulations.",
+          chapterTitle: "Money Laundering & Scheduled Offences",
+          lessonTitle: "PMLA Framework & Proceeds of Crime",
+          lessonSlug: "white-collar-crimes-pmla-overview",
+          simpleNotes: "Under Section 3 of PMLA, money laundering requires a 'scheduled predicate offence' generating 'proceeds of crime', followed by concealment, possession, acquisition, or use projecting it as untainted property.",
+          detailedNotes: "Vijay Madanlal Choudhary v. Union of India (2022) examined ECIR, arrest powers, and Section 45 twin bail conditions.",
+          practicalExamples: "Without a scheduled predicate offence, PMLA proceedings cannot stand independently.",
+          keyProvisions: "Sections 3, 19, 45, and 50 of the Prevention of Money Laundering Act, 2002.",
+          revisionSummary: "Predicate Offence + Proceeds of Crime + Projection as Untainted = Sec. 3 PMLA.",
+        },
+      ],
+    },
+    {
+      sem: 10,
+      subjects: [
+        {
+          code: "LAW-1001",
+          title: "Clinical Legal Aid & Access to Justice",
+          credits: 4,
+          description: "Article 39A free legal aid, NALSA & State Legal Services Authorities, Lok Adalats, and community legal literacy.",
+          learningObjectives: "Design legal aid clinics and advise indigent litigants on statutory entitlements.",
+          unitTitle: "Unit I: Constitutional Mandate of Legal Aid",
+          unitSummary: "Article 39A, Hussainara Khatoon, and NALSA Act, 1987.",
+          chapterTitle: "Free Legal Aid in India",
+          lessonTitle: "Article 39A & Legal Services Authorities Act, 1987",
+          lessonSlug: "clinical-legal-aid-art-39a",
+          simpleNotes: "Article 39A directs the State to provide free legal aid so justice is not denied due to poverty. Under Section 12 of the Legal Services Authorities Act, women, children, SC/ST members, and persons below income thresholds qualify for free legal aid.",
+          detailedNotes: "In Hussainara Khatoon (1979) and Khatri (1981), the Supreme Court elevated free legal aid to an essential ingredient of fair procedure under Article 21.",
+          practicalExamples: "An indigent accused unable to engage counsel must be provided a legal-aid advocate at State expense.",
+          keyProvisions: "Articles 21 and 39A Constitution of India; Section 12 Legal Services Authorities Act, 1987.",
+          revisionSummary: "Legal Aid = Art. 39A + Art. 21 right to fair trial.",
+        },
+        {
+          code: "LAW-1002",
+          title: "Judicial Services & Bar Examination Capstone",
+          credits: 4,
+          description: "Integrated revision across Constitutional, Criminal (BNS/BNSS/BSA), Civil (CPC/Contract/TPA/Evidence), and Bare Act indexing for AIBE & PCS-J.",
+          learningObjectives: "Synthesise substantive and procedural law for AIBE and Judicial Services.",
+          unitTitle: "Unit I: Integrated Problem-Solving & Judgment Writing",
+          unitSummary: "Cross-statute problem solving and Bare Act navigation.",
+          chapterTitle: "Capstone Legal Synthesis",
+          lessonTitle: "AIBE & Judiciary Preparation Strategy: Bare Act Mastery",
+          lessonSlug: "capstone-aibe-and-judiciary-strategy",
+          simpleNotes: "Success in AIBE and State Judiciary exams depends on mastering Bare Act structure—knowing which Part/Chapter contains a rule—combined with landmark Constitution Bench ratios.",
+          detailedNotes: "Separate university exam writing (doctrinal essays) from Judiciary Mains (judgment writing, framing issues/charges) and AIBE (accurate Bare Act lookup).",
+          practicalExamples: "In a criminal judgment-writing problem, frame charges under BNS 2023, evaluate witness credibility under BSA 2023, and pass sentence under BNSS 2023.",
+          keyProvisions: "Constitution of India; BNS/BNSS/BSA 2023; CPC 1908; ICA 1872.",
+          revisionSummary: "Master Bare Act indexes + Landmark Ratios + Clean Issue/Charge Framing.",
+        },
+      ],
+    },
+  ];
 
-  const contractSubject = await prisma.subject.create({
-    data: {
-      code: "LAW-102",
-      title: "Law of Contract – I (General Principles)",
-      description: "Formation of agreements, consideration, capacity to contract, free consent, void agreements, and remedies for breach under the Indian Contract Act, 1872.",
-      learningObjectives: "Analyse offer and acceptance, evaluate enforceability of agreements, and compute damages under Sections 73–75.",
-      credits: 4,
-      semesterId: sem1.id,
-    },
-  });
+  for (const semGroup of fullCurriculum) {
+    const semId = baSemesters[semGroup.sem];
+    if (!semId) continue;
+    for (const sub of semGroup.subjects) {
+      await seedSubjectTree(semId, sub);
+    }
+  }
 
-  const constiSubject = await prisma.subject.create({
-    data: {
-      code: "LAW-201",
-      title: "Constitutional Law – I (Fundamental Rights)",
-      description: "Preamble, citizenship, definition of State (Art. 12), judicial review (Art. 13), Right to Equality (Arts. 14–18), Freedoms (Art. 19), Life & Personal Liberty (Art. 21), and Constitutional Remedies (Art. 32).",
-      learningObjectives: "Interpret constitutional provisions through landmark Supreme Court judgments and apply the Basic Structure and Proportionality doctrines.",
-      credits: 5,
-      semesterId: sem2.id,
-    },
-  });
+  // Also map core subjects to 3-Year LL.B. Semesters I–VI so 3-Year LL.B. students get a complete 6-semester curriculum
+  const llb3Map: Record<number, number[]> = {
+    1: [1, 2],
+    2: [3],
+    3: [4],
+    4: [5],
+    5: [6, 7],
+    6: [8, 9, 10],
+  };
+  for (const [llbSemStr, baSemList] of Object.entries(llb3Map)) {
+    const llbSemId = llb3Semesters[Number(llbSemStr)];
+    if (!llbSemId) continue;
+    for (const baSemNum of baSemList) {
+      const group = fullCurriculum.find((g) => g.sem === baSemNum);
+      if (!group) continue;
+      for (const sub of group.subjects.slice(0, 2)) {
+        await seedSubjectTree(llbSemId, {
+          ...sub,
+          code: `LLB-${sub.code}`,
+          lessonSlug: `llb3-${sub.lessonSlug}`,
+        });
+      }
+    }
+  }
 
-  const bnsSubject = await prisma.subject.create({
-    data: {
-      code: "LAW-301",
-      title: "Criminal Law – I (Bharatiya Nyaya Sanhita, 2023)",
-      description: "Elements of crime (actus reus and mens rea), general exceptions, punishments including community service, and offences against the human body under BNS 2023 (with IPC 1860 comparative mapping).",
-      learningObjectives: "Apply BNS 2023 provisions to factual problems while accurately distinguishing historical IPC 1860 sections.",
-      credits: 4,
-      semesterId: sem3.id,
-    },
-  });
-
-  // DU Sem 1 Subject
-  await prisma.subject.create({
-    data: {
-      code: "LB-101",
-      title: "Jurisprudence & Legal Method",
-      description: "Nature and sources of law, schools of jurisprudence, legal concepts of rights, duties, possession, and ownership.",
-      learningObjectives: "Critically examine Austin, Hart, Kelsen, Salmond, and Indian constitutional jurisprudence.",
-      credits: 4,
-      semesterId: duSem1.id,
-    },
-  });
-
-  // Units, Chapters, Lessons for Law of Torts
-  const tortsUnit1 = await prisma.subjectUnit.create({
-    data: {
-      unitNumber: 1,
-      title: "Unit I: Nature, Definition & General Principles of Tortious Liability",
-      summary: "Meaning of tort, injuria sine damno, damnum sine injuria, and distinction from crime and contract.",
-      subjectId: tortsSubject.id,
-    },
-  });
-
-  const tortsUnit2 = await prisma.subjectUnit.create({
-    data: {
-      unitNumber: 2,
-      title: "Unit II: Negligence, Strict Liability & Absolute Liability",
-      summary: "Duty of care, Donoghue v. Stevenson, Rylands v. Fletcher, and M.C. Mehta Absolute Liability doctrine.",
-      subjectId: tortsSubject.id,
-    },
-  });
-
-  const tortsCh1 = await prisma.chapter.create({
-    data: { chapterNumber: 1, title: "Foundations of Tort Law", unitId: tortsUnit1.id },
-  });
-  const tortsCh2 = await prisma.chapter.create({
-    data: { chapterNumber: 1, title: "Liability Without Fault in India", unitId: tortsUnit2.id },
-  });
-
-  const lessonTorts1 = await prisma.lesson.create({
-    data: {
-      lessonNumber: 1,
-      title: "What is a Tort? Injuria Sine Damno vs Damnum Sine Injuria",
-      slug: "what-is-a-tort-injuria-sine-damno",
-      estimatedMins: 25,
-      chapterId: tortsCh1.id,
-      simpleNotes:
-        "A tort is a civil wrong where one person's act or omission unfairly harms another person's legal rights, and the court orders compensation (damages). Importantly, law protects legal rights—not every financial loss. If your legal right is violated even without financial loss (Injuria Sine Damno), you can sue. If you suffer financial loss without any legal right being violated (Damnum Sine Injuria), you cannot sue.",
-      detailedNotes:
-        "Derived from the Latin 'tortum' (twisted or crooked), a tort is a civil wrong independent of contract, remediable by an action for unliquidated damages (Salmond). Two foundational maxims govern the threshold of tortious liability:\n\n1. Injuria Sine Damno (Injury without damage): Violation of an absolute legal right without actual pecuniary loss is actionable per se. Classic authority: Ashby v. White (1703), where a qualified voter was wrongfully prevented from casting his vote; even though his preferred candidate won, his legal right to vote was infringed. In India, Bhim Singh v. State of J&K (1985) awarded ₹50,000 exemplary damages for illegal detention of an MLA.\n\n2. Damnum Sine Injuria (Damage without legal injury): Actual harm or economic loss caused without infringement of a recognised legal right is not actionable. Classic authority: Gloucester Grammar School Case (1410), where a rival schoolmaster opened a competing school nearby, causing fee reductions. Lawful competition is not a legal wrong.",
-      practicalExamples:
-        "Example 1: You open a modern coffee shop across the street from an existing café, and their daily sales drop by 40%. Can the old café sue you? No—this is Damnum Sine Injuria (lawful competition).\nExample 2: A polling officer wrongly refuses to let an eligible citizen vote. Even if their candidate wins anyway, the citizen can sue for violation of a legal right (Injuria Sine Damno).",
-      keyProvisions: "Article 300 of the Constitution of India (suits against State); Ubi jus ibi remedium (where there is a right, there is a remedy).",
-      revisionSummary:
-        "• Tort = Civil wrong + Unliquidated damages + Breach of duty fixed by law.\n• Injuria Sine Damno = Actionable (Ashby v. White; Bhim Singh).\n• Damnum Sine Injuria = Not actionable (Gloucester Grammar School).",
-      flashcardsJson: JSON.stringify([
-        { q: "What does 'Injuria Sine Damno' mean?", a: "Infringement of a legal right without actual financial/physical damage. It IS actionable." },
-        { q: "Which Indian case applied Injuria Sine Damno for illegal detention?", a: "Bhim Singh v. State of J&K (1985) 4 SCC 677." },
-      ]),
-    },
-  });
-
-  await prisma.lesson.create({
-    data: {
-      lessonNumber: 1,
-      title: "Strict Liability vs Absolute Liability (M.C. Mehta Doctrine)",
-      slug: "strict-vs-absolute-liability-mc-mehta",
-      estimatedMins: 30,
-      chapterId: tortsCh2.id,
-      simpleNotes:
-        "Under English law (Rylands v. Fletcher), if you keep something dangerous on your land and it escapes, you are strictly liable—unless you prove an exception like Act of God or third-party sabotage. In India, after the Bhopal Gas Tragedy and Oleum Gas Leak, the Supreme Court created a stricter rule called 'Absolute Liability': hazardous enterprises have ZERO exceptions and must pay full compensation proportional to their capacity.",
-      detailedNotes:
-        "1. Strict Liability (Rylands v. Fletcher, 1868): Blackburn J. laid down that a person who for his own purposes brings on his lands and collects and keeps there anything likely to do mischief if it escapes, must keep it in at his peril. Exceptions: Act of God, Plaintiff's own fault, Consent, Statutory Authority, Act of Third Party.\n\n2. Absolute Liability (M.C. Mehta v. Union of India, 1987 AIR 1086): Chief Justice P.N. Bhagwati held that Indian courts are not bound by 19th-century English exceptions. Where an enterprise is engaged in a hazardous or inherently dangerous activity, it owes an absolute and non-delegable duty to the community. No exceptions under Rylands v. Fletcher apply, and the measure of compensation must be correlated to the magnitude and capacity of the enterprise.",
-      practicalExamples:
-        "If a chemical factory stores toxic oleum gas and a leak injures nearby residents—even if caused by an unforeseen equipment failure or external sabotage—the enterprise is absolutely liable under Indian law without any Rylands defences.",
-      keyProvisions: "Article 21 & Article 32 of the Constitution of India; Environment (Protection) Act, 1986.",
-      revisionSummary:
-        "• Rylands v. Fletcher (1868) = Strict Liability WITH 5 exceptions.\n• M.C. Mehta v. UOI (1987) = Absolute Liability with NO exceptions.\n• Enterprise capacity determines compensation (deterrent effect).",
-      flashcardsJson: JSON.stringify([
-        { q: "Who authored the M.C. Mehta Absolute Liability judgment?", a: "Chief Justice P.N. Bhagwati (1987)." },
-        { q: "Are Rylands v. Fletcher exceptions available in Absolute Liability?", a: "No. Absolute liability admits no exceptions." },
-      ]),
-    },
-  });
-
-  // Units, Chapters, Lessons for Constitutional Law I
-  const constiUnit1 = await prisma.subjectUnit.create({
-    data: {
-      unitNumber: 1,
-      title: "Unit I: Right to Equality & Fundamental Freedoms (Arts. 14–19)",
-      summary: "Reasonable classification, arbitrariness doctrine, and six fundamental freedoms.",
-      subjectId: constiSubject.id,
-    },
-  });
-  const constiUnit2 = await prisma.subjectUnit.create({
-    data: {
-      unitNumber: 2,
-      title: "Unit II: Right to Life, Personal Liberty & Privacy (Art. 21)",
-      summary: "Evolution from A.K. Gopalan to Maneka Gandhi and Puttaswamy.",
-      subjectId: constiSubject.id,
-    },
-  });
-  const constiCh1 = await prisma.chapter.create({
-    data: { chapterNumber: 1, title: "Article 14 & New Doctrine of Equality", unitId: constiUnit1.id },
-  });
-  const constiCh2 = await prisma.chapter.create({
-    data: { chapterNumber: 1, title: "Procedure Established by Law vs Due Process", unitId: constiUnit2.id },
-  });
-
-  await prisma.lesson.create({
-    data: {
-      lessonNumber: 1,
-      title: "Article 14: Reasonable Classification & Anti-Arbitrariness",
-      slug: "article-14-equality-classification",
-      estimatedMins: 25,
-      chapterId: constiCh1.id,
-      simpleNotes:
-        "Article 14 does not mean everyone must be treated identically in all situations (for instance, children and adults, or different income brackets). It means equals must be treated equally. Any classification made by the government must have a clear, logical reason connected to the law's goal, and must never be arbitrary.",
-      detailedNotes:
-        "Article 14 guarantees 'equality before the law' (English origin, negative concept—no special privilege) and 'equal protection of the laws' (US 14th Amendment origin, positive concept—equal treatment in equal circumstances).\n\nTwo Tests under Article 14:\n1. Old Doctrine (Reasonable Classification – State of West Bengal v. Anwar Ali Sarkar, 1952): (a) Classification must be founded on an Intelligible Differentia; and (b) Differentia must have a Rational Nexus to the object sought to be achieved.\n2. New Doctrine (Non-Arbitrariness – E.P. Royappa v. State of Tamil Nadu, 1974): Equality is a dynamic concept; equality and arbitrariness are sworn enemies.",
-      practicalExamples:
-        "Charging higher income tax rates to higher earners is valid under Article 14 because income brackets form an intelligible differentia rationally connected to progressive taxation. However, cancelling a public tender arbitrarily to favour one bidder violates Article 14.",
-      keyProvisions: "Article 14, Article 15, Article 16 of the Constitution of India.",
-      revisionSummary:
-        "• Two limbs: Equality before law + Equal protection of laws.\n• Anwar Ali Sarkar = Intelligible Differentia + Rational Nexus.\n• E.P. Royappa = Anti-Arbitrariness.",
-    },
-  });
-
-  await prisma.lesson.create({
-    data: {
-      lessonNumber: 1,
-      title: "Article 21: From A.K. Gopalan to Maneka Gandhi & Puttaswamy",
-      slug: "article-21-maneka-gandhi-puttaswamy",
-      estimatedMins: 35,
-      chapterId: constiCh2.id,
-      simpleNotes:
-        "Originally in 1950 (A.K. Gopalan), the Supreme Court said Article 21 only protects you if the government acts without a valid written law. In 1978 (Maneka Gandhi), the Court transformed Article 21: any law restricting your life or liberty must itself be fair, just, and reasonable—not arbitrary. In 2017 (Puttaswamy), a 9-judge bench held that Privacy is a fundamental right under Article 21.",
-      detailedNotes:
-        "Article 21: 'No person shall be deprived of his life or personal liberty except according to procedure established by law.'\n\n1. A.K. Gopalan v. State of Madras (1950): Narrow textual interpretation; Articles 19, 21, and 22 were treated as mutually exclusive.\n2. Maneka Gandhi v. Union of India (1978): Overruled Gopalan. Held that Articles 14, 19, and 21 form a 'Golden Triangle'. Procedure established by law must be 'fair, just and reasonable', bringing substantive due process into Indian constitutional law.\n3. Justice K.S. Puttaswamy (Retd.) v. Union of India (2017): 9-judge bench unanimously affirmed Right to Privacy as an intrinsic part of Article 21 and laid down the proportionality standard (Legality, Legitimate Aim, Proportionality, Procedural Safeguards).",
-      practicalExamples:
-        "If a law authorises impounding a citizen's passport without giving them a fair hearing or reasons (as happened to Maneka Gandhi), it violates Article 21 even though a statute exists, because the procedure is unfair.",
-      keyProvisions: "Articles 14, 19, 21, 32 of the Constitution of India.",
-      revisionSummary:
-        "• Golden Triangle = Arts. 14 + 19 + 21 (Maneka Gandhi, 1978).\n• Puttaswamy (2017) = Privacy is a Fundamental Right + 4-part Proportionality Test.",
-    },
-  });
-
-  // Contract Unit & Lesson
-  const contractUnit1 = await prisma.subjectUnit.create({
-    data: {
-      unitNumber: 1,
-      title: "Unit I: Formation of Contract, Offer, Acceptance & Capacity",
-      summary: "Sections 2 to 12 of the Indian Contract Act, 1872.",
-      subjectId: contractSubject.id,
-    },
-  });
-  const contractCh1 = await prisma.chapter.create({
-    data: { chapterNumber: 1, title: "Intention to Create Legal Relations & Minor's Agreement", unitId: contractUnit1.id },
-  });
-  await prisma.lesson.create({
-    data: {
-      lessonNumber: 1,
-      title: "Agreement vs Contract & Minor's Agreement (Mohori Bibee)",
-      slug: "agreement-vs-contract-mohori-bibee",
-      estimatedMins: 25,
-      chapterId: contractCh1.id,
-      simpleNotes:
-        "Every contract is an agreement, but not every agreement is a contract. An agreement becomes a contract only when it is enforceable by law (Section 2(h)). For example, a husband promising his wife a monthly allowance during a normal domestic arrangement is a social agreement, not a contract. Also, in India, a minor's agreement is completely void from the beginning (void ab initio).",
-      detailedNotes:
-        "Section 10 of the Indian Contract Act, 1872 requires free consent, competent parties, lawful consideration, and lawful object.\n\n1. Balfour v. Balfour (1919): Domestic agreements lack intention to create legal relations.\n2. Mohori Bibee v. Dharmodas Ghose (1903, Privy Council): Under Section 11, a person below 18 is incompetent to contract. An agreement with a minor is void ab initio—not merely voidable.",
-      practicalExamples:
-        "If a 16-year-old takes a loan by mortgaging property, the lender cannot enforce the mortgage against the minor because the agreement never had legal existence.",
-      keyProvisions: "Sections 2(e), 2(h), 10, 11, and 68 of the Indian Contract Act, 1872.",
-      revisionSummary:
-        "• Contract = Agreement + Enforceability by Law (Sec 2(h)).\n• Minor's agreement = Void ab initio (Mohori Bibee, 1903).",
-    },
-  });
-
-  // BNS Unit & Lesson
-  const bnsUnit1 = await prisma.subjectUnit.create({
-    data: {
-      unitNumber: 1,
-      title: "Unit I: Transition from IPC 1860 to Bharatiya Nyaya Sanhita, 2023",
-      summary: "Structural changes, new offences, and Section mapping.",
-      subjectId: bnsSubject.id,
-    },
-  });
-  const bnsCh1 = await prisma.chapter.create({
-    data: { chapterNumber: 1, title: "Core Principles of Criminal Liability under BNS 2023", unitId: bnsUnit1.id },
-  });
-  await prisma.lesson.create({
-    data: {
-      lessonNumber: 1,
-      title: "IPC 1860 vs BNS 2023: Key Transitions & Savings Clause",
-      slug: "ipc-1860-vs-bns-2023-transition",
-      estimatedMins: 30,
-      chapterId: bnsCh1.id,
-      simpleNotes:
-        "On 1 July 2024, India replaced three colonial-era criminal laws: IPC (1860) became BNS (2023), CrPC (1973) became BNSS (2023), and Indian Evidence Act (1872) became BSA (2023). However, offences committed BEFORE 1 July 2024 continue to be tried under the old IPC/CrPC/IEA, so law students must understand both frameworks accurately.",
-      detailedNotes:
-        "The Bharatiya Nyaya Sanhita, 2023 (358 sections, streamlined from 511 sections in IPC) introduces community service as a formal punishment (Section 4(f)), defines organised crime (Section 111) and terrorist act (Section 113), and reorganises offences against women and children upfront.\n\nCrucial Legal Accuracy Note: Section 358 of BNS saves pending trials and pre-1 July 2024 offences under IPC, 1860. Never cite an IPC section as current substantive law for post-July 2024 offences, and never apply BNS retrospectively to pre-July 2024 offences (Article 20(1) of the Constitution).",
-      practicalExamples:
-        "If an alleged offence occurred in May 2024, the FIR and trial are governed by IPC/CrPC. If an offence occurred in August 2024, BNS/BNSS/BSA apply.",
-      keyProvisions: "Section 4, Section 103, Section 111, Section 358 of BNS 2023; Article 20(1) Constitution of India.",
-      revisionSummary:
-        "• Effective date of BNS/BNSS/BSA: 1 July 2024.\n• Pre-1 July 2024 offences: IPC/CrPC/IEA still govern.\n• BNS introduces Community Service & Organised Crime.",
-    },
-  });
-
-  // 8. Law School Foundation Lessons (Module One — for complete beginners)
+  // 8. Law School Foundation Lessons (8 beginner lessons)
   const foundationLessons = [
     {
       order: 1,
       title: "What is Law? Understanding Rules, Justice & Society",
       slug: "foundation-what-is-law",
-      simpleNotes:
-        "Think of law as the shared rulebook that allows millions of strangers to live, work, trade, and resolve disagreements peacefully without resorting to force. Unlike personal morals or social etiquette, law is backed by the authority of the State and enforced by courts.",
-      detailedNotes:
-        "Jurisprudentially, law is a system of rules created and enforced through social or governmental institutions to regulate behaviour. In India, law derives legitimacy from the Constitution of India. It balances individual liberty with collective order, provides predictable mechanisms for dispute resolution, and protects vulnerable groups.",
-      practicalExamples:
-        "When you buy a train ticket, board a bus, or rent a flat, invisible legal rules govern your rights (safe travel, peaceful possession) and duties (paying fare/rent).",
+      simpleNotes: "Law is the shared rulebook backed by State authority that lets society resolve disputes peacefully without force.",
+      detailedNotes: "In India, law derives supremacy from the Constitution of India and balances individual liberty with social order.",
+      practicalExamples: "Buying a ticket, renting a flat, or crossing a traffic signal all involve legal rights and duties.",
       keyProvisions: "Preamble & Article 13 of the Constitution of India.",
-      revisionSummary: "Law = State-backed rules + Rights & Duties + Enforceable through Courts.",
+      revisionSummary: "Law = State-backed rules + Enforceable rights & duties.",
     },
     {
       order: 2,
       title: "Indian Legal System & Sources of Law",
       slug: "foundation-sources-of-indian-law",
-      simpleNotes:
-        "Where does Indian law come from? Four main sources: (1) The Constitution (supreme law), (2) Legislation / Statutes passed by Parliament and State Legislatures, (3) Judicial Precedents (judgments of the Supreme Court and High Courts), and (4) Valid Custom.",
-      detailedNotes:
-        "India follows a predominantly Common Law system blended with codified statutes. Under Article 141, the law declared by the Supreme Court of India is binding on all courts within the territory of India. Subordinate legislation (rules, regulations, notifications) is made by the executive under authority delegated by Parliament.",
-      practicalExamples:
-        "Right to Privacy is not written word-for-word in Article 21, but became binding law across India via Supreme Court precedent in Puttaswamy (2017).",
+      simpleNotes: "Indian law flows from four primary sources: (1) The Constitution, (2) Legislation/Statutes, (3) Judicial Precedents, and (4) Valid Custom.",
+      detailedNotes: "Under Article 141, Supreme Court law binds all Indian courts. Delegated legislation is framed under statutory authority.",
+      practicalExamples: "Right to Privacy became binding law nationwide via Supreme Court precedent in Puttaswamy (2017).",
       keyProvisions: "Articles 13, 141, 245, 246 of the Constitution of India.",
-      revisionSummary: "Four Sources: Constitution > Statutes > Precedents (Art. 141) > Custom.",
+      revisionSummary: "Constitution > Statutes > Precedents (Art. 141) > Custom.",
     },
     {
       order: 3,
       title: "Civil Law vs Criminal Law: The Core Difference",
       slug: "foundation-civil-vs-criminal-law",
-      simpleNotes:
-        "Civil law settles private disputes between individuals or organisations (like breach of contract, property, or family matters) where the goal is compensation or restoring rights. Criminal law deals with offences against society as a whole (like theft or assault) where the State prosecutes the accused for punishment.",
-      detailedNotes:
-        "Key distinctions:\n1. Parties: Plaintiff vs Defendant (Civil) vs State vs Accused (Criminal).\n2. Standard of Proof: Preponderance of probabilities (Civil) vs Beyond reasonable doubt (Criminal).\n3. Outcome: Damages, injunction, specific performance (Civil) vs Imprisonment, fine, community service (Criminal).",
-      practicalExamples:
-        "If a reckless driver hits your car, the State may prosecute them under criminal law for rash driving, while you can simultaneously file a civil claim for compensation.",
-      keyProvisions: "Code of Civil Procedure, 1908 (CPC); BNS 2023 & BNSS 2023.",
-      revisionSummary: "Civil = Compensation & Preponderance of Probabilities. Criminal = Punishment & Beyond Reasonable Doubt.",
+      simpleNotes: "Civil law resolves private disputes for compensation or rights (Plaintiff vs Defendant). Criminal law prosecutes offences against society for punishment (State vs Accused).",
+      detailedNotes: "Standard of proof: Preponderance of probabilities (Civil) vs Beyond reasonable doubt (Criminal).",
+      practicalExamples: "A negligent road accident can trigger both a criminal prosecution (rash driving) and a civil compensation claim.",
+      keyProvisions: "CPC 1908; BNS 2023 & BNSS 2023.",
+      revisionSummary: "Civil = Compensation & Probabilities. Criminal = Punishment & Beyond Reasonable Doubt.",
     },
     {
       order: 4,
       title: "Courts & Judicial Hierarchy in India",
       slug: "foundation-judicial-hierarchy",
-      simpleNotes:
-        "India has a single integrated judicial system shaped like a pyramid: District & Sessions Courts at the base, High Courts at the State level in the middle, and the Supreme Court of India at the apex in New Delhi.",
-      detailedNotes:
-        "• Supreme Court of India (Art. 124): Original, Appellate, and Advisory (Art. 143) jurisdiction, plus Writ jurisdiction under Art. 32.\n• High Courts (Art. 214): Writ jurisdiction under Art. 226 (broader than Art. 32, covering both fundamental and other legal rights) and supervisory jurisdiction (Art. 227).\n• District & Subordinate Courts: Civil Judges / District Judges for civil matters; Judicial Magistrates (JMFC/CJM) and Sessions Judges for criminal matters.",
-      practicalExamples:
-        "A criminal trial for murder is heard by a Court of Session (not a Magistrate), with appeal lying to the High Court.",
+      simpleNotes: "India has a single integrated judiciary: District & Sessions Courts at the base, High Courts in States, and the Supreme Court of India at the apex.",
+      detailedNotes: "High Courts issue writs under Art. 226 (Fundamental + Legal rights), while the Supreme Court issues writs under Art. 32 (Fundamental Rights).",
+      practicalExamples: "Murder trials are heard by a Sessions Judge, not a Magistrate, with appeal to the High Court.",
       keyProvisions: "Articles 32, 124, 136, 141, 214, 226 of the Constitution of India.",
-      revisionSummary: "Integrated Pyramid: Supreme Court -> High Courts -> District & Sessions / Magistrate Courts.",
+      revisionSummary: "Supreme Court -> High Courts -> District & Sessions / Magistrate Courts.",
     },
     {
       order: 5,
       title: "Acts, Sections, Articles, Clauses & How to Read a Bare Act",
       slug: "foundation-how-to-read-bare-acts",
-      simpleNotes:
-        "A 'Bare Act' is the exact, unedited text of a law passed by Parliament. The Constitution has 'Articles', while other laws (like the Contract Act or BNS) have 'Sections'. Inside a section, you'll find Sub-sections (1), Clauses (a), and Provisos ('Provided that...').",
-      detailedNotes:
-        "Reading a Bare Act is the single most important skill in law school:\n1. Check the Short Title, Extent, and Commencement date.\n2. Read the Definitions section (usually Section 2) carefully.\n3. Break long sections into ingredients (who, what act, what mental state, what exception).\n4. Pay special attention to 'Provisos' (exceptions/conditions) and 'Explanations' (clarifications).",
-      practicalExamples:
-        "When reading 'Article 21', it is a single sentence—yet every word ('person', 'life', 'personal liberty', 'procedure established by law') has been interpreted in dozens of judgments.",
+      simpleNotes: "A Bare Act is the exact enacted text of a law. The Constitution uses 'Articles'; statutes use 'Sections', Sub-sections (1), Clauses (a), and Provisos.",
+      detailedNotes: "Always check Commencement Date, Definitions (Sec. 2), Ingredients, Provisos (exceptions), and Explanations.",
+      practicalExamples: "BNS 2023 commenced on 1 July 2024—always check offence date before choosing IPC vs BNS.",
       keyProvisions: "General Clauses Act, 1897.",
       revisionSummary: "Constitution = Articles. Statutes = Sections -> Sub-sections -> Clauses -> Provisos.",
     },
@@ -694,14 +1144,11 @@ async function main() {
       order: 6,
       title: "How to Read Legal Judgments & Write University Exam Answers",
       slug: "foundation-read-judgments-and-exam-answers",
-      simpleNotes:
-        "Don't read a 200-page judgment like a novel! Use the FIRAC method: Facts, Issues, Rule of law, Application, Conclusion. Similarly, in university law exams, use IRAC (Issue, Rule, Application, Conclusion) with exact section numbers and landmark cases.",
-      detailedNotes:
-        "1. Reading Judgments: Identify (a) Citation & Bench strength, (b) Material Facts, (c) Questions of Law (Issues), (d) Ratio Decidendi (binding legal principle), and (e) Obiter Dicta (incidental observations).\n2. Writing University Answers: Start with a crisp introduction, cite exact statutory provisions, explain the ratio of 2–3 relevant cases, apply them to the problem question, and conclude clearly.",
-      practicalExamples:
-        "In a 10-mark problem question on a minor's contract, state the Issue, cite Section 11 of ICA 1872, cite Mohori Bibee v. Dharmodas Ghose (1903), apply it to the facts, and conclude.",
+      simpleNotes: "Use FIRAC (Facts, Issues, Rule, Application, Conclusion) to brief judgments, and IRAC to write high-scoring university exam answers.",
+      detailedNotes: "Separate Ratio Decidendi (binding rule) from Obiter Dicta (persuasive observations) and cite exact sections.",
+      practicalExamples: "In a 10-mark contract problem, state Issue, cite Sec. 11 ICA & Mohori Bibee, apply, and conclude.",
       keyProvisions: "IRAC / FIRAC Legal Method.",
-      revisionSummary: "Judgments = Facts, Issues, Ratio, Obiter. Exam Answers = Issue, Rule, Application, Conclusion.",
+      revisionSummary: "Judgments = Ratio vs Obiter. Exams = Issue, Rule, Application, Conclusion.",
     },
   ];
 
@@ -726,7 +1173,11 @@ async function main() {
     });
   }
 
-  // 9. Case Law Library (Verified Landmark Indian Judgments)
+  // 9. Landmark Judgments
+  const constiSubject = await prisma.subject.findFirst({ where: { code: "LAW-201" } });
+  const tortsSubject = await prisma.subject.findFirst({ where: { code: "LAW-101" } });
+  const contractSubject = await prisma.subject.findFirst({ where: { code: "LAW-102" } });
+
   const judgmentsData = [
     {
       caseName: "Kesavananda Bharati v. State of Kerala",
@@ -735,25 +1186,18 @@ async function main() {
       judgmentDate: "1973-04-24",
       year: 1973,
       primaryCitation: "(1973) 4 SCC 225 / AIR 1973 SC 1461",
-      backgroundFacts:
-        "Swami Kesavananda Bharati, head of the Edneer Mutt in Kerala, challenged Kerala land reform laws restricting management of religious property, leading a 13-judge Constitution Bench to examine the scope of Parliament's amending power under Article 368.",
-      legalIssues:
-        "Whether Parliament's power to amend the Constitution under Article 368 is unlimited, or subject to implied limitations.",
-      argumentsSummary:
-        "Petitioners argued that Fundamental Rights and essential constitutional features cannot be destroyed by amendment. The Union argued Parliament's constituent power under Article 368 is plenary.",
-      relevantProvisions: "Articles 13, 25, 26, 31, and 368 of the Constitution of India.",
-      courtDecision:
-        "By a 7:6 majority, the Supreme Court held that Parliament can amend any part of the Constitution, including Fundamental Rights, provided it does not alter or destroy the 'Basic Structure' of the Constitution.",
-      ratioDecidendi:
-        "Article 368 does not empower Parliament to abrogate or destroy the Basic Structure or essential features of the Constitution (such as supremacy of the Constitution, judicial review, federalism, secularism, and democracy).",
-      obiterDicta:
-        "Various judges illustrated non-exhaustive lists of basic features without creating a closed list.",
-      legalPrinciples: "Basic Structure Doctrine; Limits on Constituent Power; Judicial Review.",
-      importance:
-        "The single most important constitutional decision in Indian history, preserving constitutional supremacy against arbitrary constitutional amendments.",
+      backgroundFacts: "Swami Kesavananda Bharati challenged Kerala land reform laws and constitutional amendments limiting judicial review, heard by a 13-judge Constitution Bench.",
+      legalIssues: "Whether Parliament's amending power under Article 368 is unlimited or subject to implied limitations.",
+      argumentsSummary: "Petitioners argued Fundamental Rights and essential constitutional identity cannot be abrogated; the Union argued Art. 368 power is plenary.",
+      relevantProvisions: "Articles 13, 25, 26, and 368 of the Constitution of India.",
+      courtDecision: "By a 7:6 majority, Parliament may amend any part of the Constitution provided it does not alter or destroy its Basic Structure.",
+      ratioDecidendi: "Article 368 does not empower Parliament to abrogate the Basic Structure or essential features of the Constitution.",
+      obiterDicta: "Judges provided illustrative lists of basic features (supremacy of Constitution, federalism, secularism, judicial review).",
+      legalPrinciples: "Basic Structure Doctrine; Judicial Review; Constitutional Supremacy.",
+      importance: "Cornerstone of Indian constitutionalism.",
       examRelevance: "High Priority — Constitutional Law I & II, Judiciary & AIBE.",
       originalUrl: "https://main.sci.gov.in/judgments",
-      subjectId: constiSubject.id,
+      subjectId: constiSubject?.id,
       legalSourceId: sciSource.id,
     },
     {
@@ -763,24 +1207,18 @@ async function main() {
       judgmentDate: "1978-01-25",
       year: 1978,
       primaryCitation: "(1978) 1 SCC 248 / AIR 1978 SC 597",
-      backgroundFacts:
-        "Maneka Gandhi's passport was impounded by the Government of India under Section 10(3)(c) of the Passports Act, 1967 in 'public interest' without disclosing reasons or granting a prior hearing.",
-      legalIssues:
-        "Whether 'procedure established by law' under Article 21 means any enacted procedure or a fair, just, and reasonable procedure, and whether Articles 14, 19, and 21 are interconnected.",
-      argumentsSummary:
-        "Petitioner contended impounding without reasons violated natural justice and Articles 14, 19(1)(a)/(g), and 21. The State relied on A.K. Gopalan.",
-      relevantProvisions: "Articles 14, 19, 21 of the Constitution of India; Section 10(3)(c), Passports Act, 1967.",
-      courtDecision:
-        "7-judge bench overruled A.K. Gopalan's compartmentalised reading and held that procedure under Article 21 must be right, just, and fair, not arbitrary, fanciful, or oppressive.",
-      ratioDecidendi:
-        "Articles 14, 19, and 21 are not mutually exclusive but form an interconnected 'Golden Triangle'. Any law depriving personal liberty must satisfy the test of reasonableness and natural justice.",
-      obiterDicta: "Right to travel abroad is part of personal liberty under Article 21.",
-      legalPrinciples: "Golden Triangle (Arts. 14-19-21); Substantive Due Process; Audi Alteram Partem.",
-      importance:
-        "Transformed Article 21 into the fountainhead of implied fundamental rights in India.",
+      backgroundFacts: "Maneka Gandhi's passport was impounded under Section 10(3)(c) of the Passports Act, 1967 without reasons or prior hearing.",
+      legalIssues: "Whether 'procedure established by law' under Article 21 must be fair, just, and reasonable.",
+      argumentsSummary: "Petitioner invoked natural justice and Arts. 14, 19, 21; State relied on A.K. Gopalan.",
+      relevantProvisions: "Articles 14, 19, 21 of the Constitution of India.",
+      courtDecision: "7-judge bench overruled Gopalan's silo theory and established the Golden Triangle.",
+      ratioDecidendi: "Articles 14, 19, and 21 form an interconnected Golden Triangle; procedure under Art. 21 must be fair, just, and reasonable.",
+      obiterDicta: "Right to travel abroad is included in personal liberty.",
+      legalPrinciples: "Golden Triangle; Substantive Due Process; Audi Alteram Partem.",
+      importance: "Expanded Article 21 into the primary source of implied rights.",
       examRelevance: "Core Landmark — Constitutional Law I, Administrative Law.",
       originalUrl: "https://main.sci.gov.in/judgments",
-      subjectId: constiSubject.id,
+      subjectId: constiSubject?.id,
       legalSourceId: sciSource.id,
     },
     {
@@ -790,24 +1228,18 @@ async function main() {
       judgmentDate: "2017-08-24",
       year: 2017,
       primaryCitation: "(2017) 10 SCC 1",
-      backgroundFacts:
-        "Retired High Court Judge Justice K.S. Puttaswamy challenged the constitutional validity of the Aadhaar biometric scheme on the ground that it violated the fundamental right to privacy.",
-      legalIssues:
-        "Whether the Constitution of India guarantees a fundamental right to privacy under Article 21 and Part III.",
-      argumentsSummary:
-        "Union argued privacy was not an enumerated right and relied on M.P. Sharma (1954) and Kharak Singh (1962). Petitioners argued privacy is integral to dignity and liberty.",
+      backgroundFacts: "Challenge to Aadhaar biometric collection on grounds of violating privacy.",
+      legalIssues: "Whether the Constitution guarantees a fundamental right to privacy.",
+      argumentsSummary: "Union cited M.P. Sharma and Kharak Singh; Petitioners argued privacy is intrinsic to dignity.",
       relevantProvisions: "Articles 14, 19, 21 of the Constitution of India.",
-      courtDecision:
-        "A 9-judge Constitution Bench unanimously held that the Right to Privacy is protected as an intrinsic part of the right to life and personal liberty under Article 21 and Part III.",
-      ratioDecidendi:
-        "Privacy is a constitutionally protected fundamental right. Any State invasion must satisfy a 4-fold proportionality test: legality (existence of law), legitimate state aim, proportionality, and procedural safeguards.",
-      obiterDicta: "Observations on informational privacy and data protection framework.",
-      legalPrinciples: "Fundamental Right to Privacy; Proportionality Standard; Informational Self-Determination.",
-      importance:
-        "Overruled M.P. Sharma and Kharak Singh and laid the constitutional foundation for India's data protection regime.",
-      examRelevance: "High Priority — Constitutional Law, IT & Privacy Law.",
+      courtDecision: "9-judge bench unanimously affirmed Privacy as a Fundamental Right under Article 21.",
+      ratioDecidendi: "Privacy is a fundamental right; State restrictions must satisfy legality, legitimate aim, proportionality, and procedural safeguards.",
+      obiterDicta: "Called for a comprehensive data protection framework.",
+      legalPrinciples: "Right to Privacy; Proportionality Test; Informational Self-Determination.",
+      importance: "Foundation of India's digital privacy jurisprudence.",
+      examRelevance: "High Priority — Constitutional Law & IT Law.",
       originalUrl: "https://main.sci.gov.in/judgments",
-      subjectId: constiSubject.id,
+      subjectId: constiSubject?.id,
       legalSourceId: sciSource.id,
     },
     {
@@ -817,24 +1249,18 @@ async function main() {
       judgmentDate: "1986-12-20",
       year: 1986,
       primaryCitation: "(1987) 1 SCC 395 / AIR 1987 SC 1086",
-      backgroundFacts:
-        "Oleum gas leaked from Shriram Foods and Fertilizers Industries in Delhi, affecting workers and the public, shortly after the Bhopal Gas Tragedy.",
-      legalIssues:
-        "What is the measure of liability of an enterprise engaged in a hazardous or inherently dangerous industry?",
-      argumentsSummary:
-        "Shriram argued strict liability exceptions under Rylands v. Fletcher should apply.",
+      backgroundFacts: "Oleum gas leaked from Shriram Foods and Fertilizers Industries in Delhi.",
+      legalIssues: "Measure of liability for hazardous or inherently dangerous enterprises.",
+      argumentsSummary: "Enterprise claimed strict liability exceptions under Rylands v. Fletcher.",
       relevantProvisions: "Articles 21 and 32 of the Constitution of India.",
-      courtDecision:
-        "5-judge bench formulated the indigenous Indian rule of 'Absolute Liability', holding hazardous enterprises strictly and non-delegably liable without any exceptions.",
-      ratioDecidendi:
-        "Where an enterprise is engaged in a hazardous or inherently dangerous activity and harm results to anyone on account of an accident, the enterprise is strictly and absolutely liable to compensate all affected persons without any exceptions.",
-      obiterDicta: "Compensation must correlate to the magnitude and capacity of the enterprise.",
-      legalPrinciples: "Absolute Liability; Polluter Pays; Deep Pocket Theory.",
-      importance:
-        "Replaced colonial Rylands v. Fletcher exceptions for hazardous industries in India.",
+      courtDecision: "5-judge bench formulated indigenous Absolute Liability with zero exceptions.",
+      ratioDecidendi: "Hazardous enterprises are strictly and absolutely liable to compensate harm without any Rylands v. Fletcher exceptions.",
+      obiterDicta: "Compensation correlates to enterprise magnitude and capacity.",
+      legalPrinciples: "Absolute Liability; Polluter Pays.",
+      importance: "Replaced colonial exceptions for industrial disasters.",
       examRelevance: "Core Landmark — Law of Torts, Environmental Law.",
       originalUrl: "https://main.sci.gov.in/judgments",
-      subjectId: tortsSubject.id,
+      subjectId: tortsSubject?.id,
       legalSourceId: sciSource.id,
     },
     {
@@ -844,344 +1270,324 @@ async function main() {
       judgmentDate: "1903-03-04",
       year: 1903,
       primaryCitation: "(1903) ILR 30 Cal 539 (PC)",
-      backgroundFacts:
-        "Dharmodas Ghose, a minor, mortgaged his property to a moneylender (Brahmo Dutt) to secure a loan. The moneylender's agent knew he was a minor.",
-      legalIssues:
-        "Whether an agreement entered into by a minor is voidable or void ab initio under Section 11 of the Indian Contract Act, 1872.",
-      argumentsSummary:
-        "The moneylender argued the minor's contract was merely voidable or that restitution under Sections 64/65 should apply.",
-      relevantProvisions: "Sections 10, 11, 64, 65, and 68 of the Indian Contract Act, 1872.",
-      courtDecision:
-        "The Privy Council held that a minor's agreement is absolutely void ab initio (void from the very beginning), not merely voidable.",
-      ratioDecidendi:
-        "Under Section 11 of the Indian Contract Act, 1872, a person incompetent to contract cannot make a contract at all; hence Sections 64 and 65 (which presuppose a contract) do not apply.",
-      obiterDicta: "Equitable restitution does not compel a minor to repay money where there was no fraud by the minor.",
-      legalPrinciples: "Capacity to Contract; Minor's Agreement Void Ab Initio.",
-      importance:
-        "Foundational authority on contractual capacity in India for over a century.",
+      backgroundFacts: "A minor mortgaged property to a moneylender whose agent knew of his minority.",
+      legalIssues: "Whether a minor's agreement is voidable or void ab initio under Section 11 ICA.",
+      argumentsSummary: "Moneylender sought restitution under Sections 64/65.",
+      relevantProvisions: "Sections 10, 11, 64, 65, 68 Indian Contract Act, 1872.",
+      courtDecision: "Held a minor's agreement is absolutely void ab initio.",
+      ratioDecidendi: "A minor cannot contract under Section 11; hence Sections 64 and 65 do not apply.",
+      obiterDicta: "No equitable restitution absent minor's fraud.",
+      legalPrinciples: "Contractual Capacity; Void Ab Initio.",
+      importance: "Foundational authority on minor's agreements in India.",
       examRelevance: "Core Landmark — Law of Contract I.",
-      subjectId: contractSubject.id,
+      subjectId: contractSubject?.id,
+    },
+    {
+      caseName: "Navtej Singh Johar v. Union of India",
+      slug: "navtej-singh-johar-v-union-of-india",
+      court: "Supreme Court of India",
+      judgmentDate: "2018-09-06",
+      year: 2018,
+      primaryCitation: "(2018) 10 SCC 1",
+      backgroundFacts: "Constitutional challenge to Section 377 IPC insofar as it criminalised consensual same-sex acts between adults.",
+      legalIssues: "Whether Section 377 IPC violated Articles 14, 15, 19, and 21.",
+      argumentsSummary: "Petitioners invoked constitutional morality, dignity, and privacy.",
+      relevantProvisions: "Articles 14, 15, 19(1)(a), and 21 of the Constitution of India.",
+      courtDecision: "5-judge bench unanimously read down Section 377 IPC to decriminalise consensual adult acts.",
+      ratioDecidendi: "Constitutional morality prevails over social morality; sexual orientation is protected under Articles 14, 15, and 21.",
+      obiterDicta: "Transformative constitutionalism requires continuous inclusion.",
+      legalPrinciples: "Constitutional Morality; Non-Discrimination; Human Dignity.",
+      importance: "Landmark affirmation of LGBTQ+ equality and constitutional morality.",
+      examRelevance: "High Priority — Constitutional Law I.",
+      originalUrl: "https://main.sci.gov.in/judgments",
+      subjectId: constiSubject?.id,
+      legalSourceId: sciSource.id,
     },
   ];
 
   for (const j of judgmentsData) {
-    await prisma.judgment.upsert({
-      where: { slug: j.slug },
-      update: {},
-      create: j,
+    await prisma.judgment.upsert({ where: { slug: j.slug }, update: {}, create: j });
+  }
+
+  // 10. Question Banks & Examinations
+  if (constiSubject) {
+    const existingBank = await prisma.questionBank.findFirst({ where: { subjectId: constiSubject.id } });
+    if (!existingBank) {
+      const cb = await prisma.questionBank.create({
+        data: { title: "Constitutional Law I — Unit & Mock Bank", subjectId: constiSubject.id },
+      });
+      await prisma.question.createMany({
+        data: [
+          {
+            questionBankId: cb.id,
+            questionType: "MCQ",
+            marks: 2,
+            prompt: "Which judgment propounded that equality under Article 14 is antithetical to arbitrariness?",
+            optionsJson: JSON.stringify([
+              "State of West Bengal v. Anwar Ali Sarkar",
+              "E.P. Royappa v. State of Tamil Nadu",
+              "A.K. Gopalan v. State of Madras",
+              "Shankari Prasad v. Union of India",
+            ]),
+            correctOption: 1,
+            modelAnswer: "E.P. Royappa v. State of Tamil Nadu (1974)",
+            explanation: "Justice Bhagwati held in E.P. Royappa that equality and arbitrariness are sworn enemies.",
+            isSamplePyq: false,
+            difficulty: "MEDIUM",
+          },
+          {
+            questionBankId: cb.id,
+            questionType: "MCQ",
+            marks: 2,
+            prompt: "Which Articles form the 'Golden Triangle' in Maneka Gandhi v. Union of India?",
+            optionsJson: JSON.stringify(["Articles 12, 13, 32", "Articles 14, 19, 21", "Articles 15, 16, 17", "Articles 20, 21, 22"]),
+            correctOption: 1,
+            modelAnswer: "Articles 14, 19, and 21",
+            explanation: "Maneka Gandhi (1978) linked Articles 14, 19, and 21 into a unified reasonableness test.",
+            isSamplePyq: false,
+            difficulty: "EASY",
+          },
+          {
+            questionBankId: cb.id,
+            questionType: "MCQ",
+            marks: 2,
+            prompt: "How many judges sat on the Bench in Justice K.S. Puttaswamy v. Union of India (2017)?",
+            optionsJson: JSON.stringify(["5 Judges", "7 Judges", "9 Judges", "13 Judges"]),
+            correctOption: 2,
+            modelAnswer: "9 Judges",
+            explanation: "A 9-judge Constitution Bench unanimously affirmed Privacy as a Fundamental Right.",
+            isSamplePyq: false,
+            difficulty: "EASY",
+          },
+          {
+            questionBankId: cb.id,
+            questionType: "MCQ",
+            marks: 2,
+            prompt: "What was the majority ratio in Kesavananda Bharati v. State of Kerala (1973)?",
+            optionsJson: JSON.stringify(["6:5", "7:6", "9:4", "11:2"]),
+            correctOption: 1,
+            modelAnswer: "7:6",
+            explanation: "The 13-judge bench decided by a 7:6 majority.",
+            isSamplePyq: false,
+            difficulty: "MEDIUM",
+          },
+        ],
+      });
+
+      await prisma.examination.create({
+        data: {
+          title: "Constitutional Law I — Unit Assessment",
+          mode: "UNIT_TEST",
+          durationMins: 15,
+          totalMarks: 8,
+          isSamplePaper: false,
+          subjectId: constiSubject.id,
+          semesterId: baSemesters[2],
+          isPublished: true,
+        },
+      });
+    }
+  }
+
+  if (tortsSubject) {
+    const existingTortsBank = await prisma.questionBank.findFirst({ where: { subjectId: tortsSubject.id } });
+    if (!existingTortsBank) {
+      const tb = await prisma.questionBank.create({
+        data: { title: "Law of Torts — Core Assessment Bank", subjectId: tortsSubject.id },
+      });
+      await prisma.question.createMany({
+        data: [
+          {
+            questionBankId: tb.id,
+            questionType: "MCQ",
+            marks: 2,
+            prompt: "The maxim 'Injuria Sine Damno' is illustrated by which classic case?",
+            optionsJson: JSON.stringify(["Gloucester Grammar School Case", "Ashby v. White", "Mogul Steamship Co.", "Rylands v. Fletcher"]),
+            correctOption: 1,
+            modelAnswer: "Ashby v. White (1703)",
+            explanation: "Violation of the plaintiff's legal right to vote was actionable even without financial damage.",
+            isSamplePyq: false,
+            difficulty: "EASY",
+          },
+          {
+            questionBankId: tb.id,
+            questionType: "MCQ",
+            marks: 2,
+            prompt: "Under Absolute Liability (M.C. Mehta, 1987), which defence is available to a hazardous enterprise?",
+            optionsJson: JSON.stringify(["Act of God", "Act of Third Party", "Plaintiff's Fault", "None — no exceptions apply"]),
+            correctOption: 3,
+            modelAnswer: "None — no exceptions apply",
+            explanation: "M.C. Mehta excluded all Rylands v. Fletcher exceptions.",
+            isSamplePyq: false,
+            difficulty: "MEDIUM",
+          },
+        ],
+      });
+
+      await prisma.examination.create({
+        data: {
+          title: "Law of Torts — Practice Assessment",
+          mode: "PRACTICE",
+          durationMins: 10,
+          totalMarks: 4,
+          isSamplePaper: false,
+          subjectId: tortsSubject.id,
+          semesterId: baSemesters[1],
+          isPublished: true,
+        },
+      });
+    }
+  }
+
+  // 11. Moot Court Scenarios & Drafting Templates
+  const existingMoot = await prisma.mootScenario.count();
+  if (existingMoot === 0) {
+    await prisma.mootScenario.createMany({
+      data: [
+        {
+          title: "Aarav Verma v. Union of India (Constitutional Law & Digital Privacy)",
+          areaOfLaw: "Constitutional Law & Digital Privacy",
+          difficulty: "INTERMEDIATE",
+          facts: "EDUCATIONAL SIMULATION: The State of Indraprastha notified Automated Facial Recognition Rules via executive order without a parent statute, mandating continuous scanning across public metro stations with 5-year biometric retention. Aarav Verma petitions the Supreme Court under Article 32.",
+          legalIssues: "1. Maintainability under Article 32.\n2. Whether executive surveillance rules without parent statutory backing satisfy the Puttaswamy proportionality test under Article 21.",
+          petitionerBrief: "Challenge lack of 'Legality' (no enacted statute) and disproportionate 5-year retention under Puttaswamy (2017).",
+          respondentBrief: "Argue public order and security as legitimate aims and contend transit logs are minimally intrusive.",
+          relevantAuthorities: "Article 21, Article 32; Justice K.S. Puttaswamy v. UOI (2017) 10 SCC 1; Maneka Gandhi v. UOI (1978) 1 SCC 248.",
+          isSimulation: true,
+        },
+        {
+          title: "Meera Logistics Pvt. Ltd. v. GreenChem Industries (Absolute Liability)",
+          areaOfLaw: "Law of Torts & Environmental Liability",
+          difficulty: "BEGINNER",
+          facts: "EDUCATIONAL SIMULATION: GreenChem Industries stored industrial ammonia. During an unprecedented cloudburst, a storage valve ruptured and toxic fumes damaged Meera Logistics' warehouse and injured workers.",
+          legalIssues: "Whether GreenChem can invoke 'Act of God' under Rylands v. Fletcher or is governed by Absolute Liability under M.C. Mehta.",
+          petitionerBrief: "Apply M.C. Mehta v. UOI (1987) — zero exceptions apply to hazardous enterprises.",
+          respondentBrief: "Argue reasonable care and attempt to distinguish storage from active manufacture.",
+          relevantAuthorities: "M.C. Mehta v. UOI (1987) 1 SCC 395; Rylands v. Fletcher (1868).",
+          isSimulation: true,
+        },
+      ],
     });
   }
 
-  // 10. Question Banks & Sample Examinations
-  const constiBank = await prisma.questionBank.create({
-    data: {
-      title: "Constitutional Law I — Core Question Bank (Sample Practice)",
-      subjectId: constiSubject.id,
-    },
-  });
+  const existingDrafts = await prisma.draftingTemplate.count();
+  if (existingDrafts === 0) {
+    await prisma.draftingTemplate.createMany({
+      data: [
+        {
+          title: "Legal Notice (Pre-Litigation / Section 80 CPC)",
+          category: "LEGAL_NOTICE",
+          description: "Formal pre-litigation notice setting out material facts, statutory breach, and a 15-day cure period.",
+          structureGuide: "1. Date & Mode\n2. Addressee\n3. 'Under instructions from my client...'\n4. Chronological Facts\n5. Statutory Breach\n6. Specific Demand & Timeframe\n7. Advocate Signature",
+          starterTemplate: "LEGAL NOTICE\n\nDate: [DD/MM/YYYY]\nTo,\n[Recipient Name & Address]\n\nSubject: Legal Notice for [Breach of Contract / Deficiency in Service]\n\nSir/Madam,\n\nUnder instructions from and on behalf of my client, [Client Name], I hereby serve upon you the following Legal Notice:\n\n1. That my client...\n\nYou are hereby called upon to [remedy/pay] within 15 days of receipt hereof, failing which my client shall initiate appropriate legal proceedings at your risk as to costs.\n\n[Advocate Name]",
+        },
+        {
+          title: "Writ Petition under Article 226 (High Court)",
+          category: "WRIT_PETITION",
+          description: "High Court Writ Petition with Cause Title, Facts, Grounds, and Prayer.",
+          structureGuide: "1. Court Heading & Cause Title\n2. Jurisdiction\n3. Material Facts\n4. Questions of Law\n5. Grounds (A, B, C...)\n6. Prayer\n7. Verification",
+          starterTemplate: "IN THE HIGH COURT OF [STATE] AT [CITY]\nWRIT PETITION (CIVIL) NO. ____ OF 2026\n\nIN THE MATTER OF:\n[Petitioner Name] ... Petitioner\nVERSUS\n[State / Authority] ... Respondent\n\nPETITION UNDER ARTICLE 226 OF THE CONSTITUTION OF INDIA\n\nMOST RESPECTFULLY SHOWETH:\n1. That the Petitioner is a citizen of India...\n\nGROUNDS:\nA. Because the impugned action violates Article 14...\n\nPRAYER:\nIt is therefore most respectfully prayed that this Hon'ble Court may be pleased to issue a Writ of Mandamus/Certiorari...",
+        },
+        {
+          title: "Structured Case Brief (FIRAC Format)",
+          category: "CASE_BRIEF",
+          description: "Standard law school case brief format for Supreme Court and High Court judgments.",
+          structureGuide: "1. Citation & Court\n2. Facts\n3. Issues\n4. Ratio Decidendi\n5. Obiter Dicta & Significance",
+          starterTemplate: "CASE BRIEF\n\nCase Name:\nCitation:\nCourt & Bench:\n\n1. Material Facts:\n\n2. Legal Issues:\n\n3. Decision & Ratio Decidendi:\n\n4. Obiter Dicta & Significance:",
+        },
+      ],
+    });
+  }
 
-  await prisma.question.createMany({
-    data: [
-      {
-        questionBankId: constiBank.id,
-        unitId: constiUnit1.id,
-        questionType: "MCQ",
-        marks: 2,
-        prompt: "Which Supreme Court judgment propounded the 'New Doctrine' that equality under Article 14 is antithetical to arbitrariness?",
-        optionsJson: JSON.stringify([
-          "State of West Bengal v. Anwar Ali Sarkar",
-          "E.P. Royappa v. State of Tamil Nadu",
-          "A.K. Gopalan v. State of Madras",
-          "Shankari Prasad v. Union of India",
-        ]),
-        correctOption: 1,
-        modelAnswer: "E.P. Royappa v. State of Tamil Nadu (1974)",
-        explanation: "Justice P.N. Bhagwati in E.P. Royappa (1974) held that equality is a dynamic concept and 'equality and arbitrariness are sworn enemies'.",
-        isSamplePyq: true,
-        pyqLabel: "Sample Practice Question",
-        difficulty: "MEDIUM",
-      },
-      {
-        questionBankId: constiBank.id,
-        unitId: constiUnit2.id,
-        questionType: "MCQ",
-        marks: 2,
-        prompt: "Which three Articles of the Constitution of India are collectively referred to as the 'Golden Triangle' in Maneka Gandhi v. Union of India?",
-        optionsJson: JSON.stringify([
-          "Articles 12, 13, and 32",
-          "Articles 14, 19, and 21",
-          "Articles 15, 16, and 17",
-          "Articles 20, 21, and 22",
-        ]),
-        correctOption: 1,
-        modelAnswer: "Articles 14, 19, and 21",
-        explanation: "In Maneka Gandhi (1978), the Supreme Court held that a law affecting personal liberty under Art. 21 must also satisfy Art. 19 and Art. 14.",
-        isSamplePyq: true,
-        pyqLabel: "Sample Practice Question",
-        difficulty: "EASY",
-      },
-      {
-        questionBankId: constiBank.id,
-        unitId: constiUnit2.id,
-        questionType: "MCQ",
-        marks: 2,
-        prompt: "How many judges constituted the Bench in Justice K.S. Puttaswamy (Retd.) v. Union of India (2017)?",
-        optionsJson: JSON.stringify([
-          "5 Judges",
-          "7 Judges",
-          "9 Judges",
-          "13 Judges",
-        ]),
-        correctOption: 2,
-        modelAnswer: "9 Judges",
-        explanation: "A 9-judge Constitution Bench unanimously affirmed privacy as a fundamental right under Article 21.",
-        isSamplePyq: true,
-        pyqLabel: "Sample Practice Question",
-        difficulty: "EASY",
-      },
-      {
-        questionBankId: constiBank.id,
-        unitId: constiUnit1.id,
-        questionType: "MCQ",
-        marks: 2,
-        prompt: "In Kesavananda Bharati v. State of Kerala (1973), what was the majority ratio by which the Basic Structure Doctrine was laid down?",
-        optionsJson: JSON.stringify([
-          "6:5",
-          "7:6",
-          "9:4",
-          "11:2",
-        ]),
-        correctOption: 1,
-        modelAnswer: "7:6",
-        explanation: "A 13-judge bench decided by a narrow 7:6 majority that Parliament cannot destroy the Basic Structure of the Constitution.",
-        isSamplePyq: true,
-        pyqLabel: "Sample Practice Question",
-        difficulty: "MEDIUM",
-      },
-    ],
-  });
+  // 12. Career Opportunities & Legal Updates
+  const existingCareer = await prisma.careerOpportunity.count();
+  if (existingCareer === 0) {
+    await prisma.careerOpportunity.createMany({
+      data: [
+        {
+          title: "Judicial Clerkship & Research Assistantship",
+          organization: "High Court Chambers — Constitutional & Civil Bench",
+          category: "JUDICIARY",
+          location: "New Delhi / Hybrid",
+          stipend: "₹25,000 / month",
+          deadline: "2027-01-31",
+          description: "Assist with case-law research, bench memos, and statutory comparisons (BNS/BNSS/BSA).",
+          isSample: false,
+        },
+        {
+          title: "Corporate & M&A Legal Internship",
+          organization: "Corporate Law Practice Group",
+          category: "CORPORATE",
+          location: "Mumbai / Bengaluru",
+          stipend: "₹15,000 / month",
+          deadline: "2027-02-15",
+          description: "Due diligence, contract review under Indian Contract Act & Companies Act, 2013.",
+          isSample: false,
+        },
+        {
+          title: "Trial & Appellate Litigation Chambers Internship",
+          organization: "Chambers of Senior Advocate",
+          category: "LITIGATION",
+          location: "Hyderabad / Chennai",
+          stipend: "₹10,000 / month",
+          deadline: "2027-02-28",
+          description: "Courtroom observation, drafting plaints, written statements, and writ petitions.",
+          isSample: false,
+        },
+      ],
+    });
+  }
 
-  const tortsBank = await prisma.questionBank.create({
-    data: {
-      title: "Law of Torts — Core Question Bank (Sample Practice)",
-      subjectId: tortsSubject.id,
-    },
-  });
+  const existingUpdates = await prisma.legalUpdate.count();
+  if (existingUpdates === 0) {
+    await prisma.legalUpdate.createMany({
+      data: [
+        {
+          title: "Case of the Week: Proportionality Standard under Puttaswamy (2017)",
+          category: "CONSTITUTIONAL",
+          summary: "A structured breakdown of the 4-prong proportionality test (Legality, Legitimate Aim, Suitability/Necessity, Balancing) used by Indian Constitutional Courts.",
+          publicationDate: "2026-12-10",
+          sourceName: "Supreme Court of India — Official Judgments",
+          sourceUrl: "https://main.sci.gov.in/judgments",
+          issuingAuthority: "Supreme Court of India",
+          jurisdiction: "India",
+          relatedSubject: "Constitutional Law I",
+          isCaseOfTheWeek: true,
+        },
+        {
+          title: "Criminal Law Transition Reference: BNS 2023, BNSS 2023 & BSA 2023",
+          category: "LEGISLATION",
+          summary: "Reference guide distinguishing pre-1 July 2024 offences (IPC, CrPC, IEA) from post-1 July 2024 offences under the three Sanhitas.",
+          publicationDate: "2026-12-05",
+          sourceName: "India Code / Ministry of Law and Justice",
+          sourceUrl: "https://www.indiacode.nic.in/",
+          issuingAuthority: "Parliament of India",
+          jurisdiction: "India",
+          relatedSubject: "Criminal Law",
+          isCaseOfTheWeek: false,
+        },
+        {
+          title: "Daily Legal Term: Ratio Decidendi vs Obiter Dicta",
+          category: "TERMINOLOGY",
+          summary: "Ratio Decidendi is the binding legal principle necessary to decide the dispute; Obiter Dicta are incidental observations—persuasive, not binding under Art. 141.",
+          publicationDate: "2026-12-12",
+          sourceName: "NyayaSetu Legal Glossary",
+          sourceUrl: "https://main.sci.gov.in/",
+          issuingAuthority: "Editorial Academic Board",
+          jurisdiction: "India",
+          relatedSubject: "Jurisprudence & Legal Method",
+          isCaseOfTheWeek: false,
+        },
+      ],
+    });
+  }
 
-  await prisma.question.createMany({
-    data: [
-      {
-        questionBankId: tortsBank.id,
-        unitId: tortsUnit1.id,
-        questionType: "MCQ",
-        marks: 2,
-        prompt: "The maxim 'Injuria Sine Damno' is best illustrated by which of the following cases?",
-        optionsJson: JSON.stringify([
-          "Gloucester Grammar School Case",
-          "Ashby v. White",
-          "Mogul Steamship Co. v. McGregor Gow & Co.",
-          "Rylands v. Fletcher",
-        ]),
-        correctOption: 1,
-        modelAnswer: "Ashby v. White (1703)",
-        explanation: "In Ashby v. White, the plaintiff's legal right to vote was violated even though he suffered no financial loss.",
-        isSamplePyq: true,
-        pyqLabel: "Sample Practice Question",
-        difficulty: "EASY",
-      },
-      {
-        questionBankId: tortsBank.id,
-        unitId: tortsUnit2.id,
-        questionType: "MCQ",
-        marks: 2,
-        prompt: "Under the Absolute Liability principle in M.C. Mehta v. Union of India (1987), which of the following defences is available to a hazardous enterprise?",
-        optionsJson: JSON.stringify([
-          "Act of God (Vis Major)",
-          "Act of a Third Party",
-          "Plaintiff's own fault",
-          "None of the above — no exceptions apply",
-        ]),
-        correctOption: 3,
-        modelAnswer: "None of the above — no exceptions apply",
-        explanation: "M.C. Mehta deliberately excluded all Rylands v. Fletcher exceptions for hazardous industries.",
-        isSamplePyq: true,
-        pyqLabel: "Sample Practice Question",
-        difficulty: "MEDIUM",
-      },
-    ],
-  });
-
-  await prisma.examination.create({
-    data: {
-      title: "Constitutional Law I — Unit Test (Sample Practice)",
-      mode: "UNIT_TEST",
-      durationMins: 15,
-      totalMarks: 8,
-      negativeMarking: 0,
-      isSamplePaper: true,
-      subjectId: constiSubject.id,
-      semesterId: sem2.id,
-      isPublished: true,
-    },
-  });
-
-  await prisma.examination.create({
-    data: {
-      title: "Law of Torts — Practice Quiz (Sample)",
-      mode: "PRACTICE",
-      durationMins: 10,
-      totalMarks: 4,
-      negativeMarking: 0,
-      isSamplePaper: true,
-      subjectId: tortsSubject.id,
-      semesterId: sem1.id,
-      isPublished: true,
-    },
-  });
-
-  // 11. Moot Court Scenarios & Drafting Templates
-  await prisma.mootScenario.create({
-    data: {
-      title: "Aarav Verma v. Union of India (Educational Simulation — Digital Privacy & Surveillance)",
-      areaOfLaw: "Constitutional Law & Digital Privacy",
-      difficulty: "INTERMEDIATE",
-      facts:
-        "EDUCATIONAL SIMULATION: The State of Indraprastha enacted the Urban Safety Automated Facial Recognition Rules, 2026 under an executive notification without specific statutory backing, mandating continuous AI facial scanning in all public metro stations and retaining biometric logs for 5 years. Aarav Verma, a university student, challenges this before the Supreme Court under Article 32.",
-      legalIssues:
-        "1. Whether the writ petition under Article 32 is maintainable.\n2. Whether executive rules mandating mass facial recognition without a parent statutory law violate Article 21 under the Puttaswamy proportionality test.",
-      petitionerBrief:
-        "Argue that under Puttaswamy (2017), the first prong of proportionality is 'Legality' (existence of a valid enacted law, not mere executive rules), and 5-year retention fails necessity and proportionality.",
-      respondentBrief:
-        "Argue national security and public order as legitimate state aims, and contend that anonymised transit logs are minimally intrusive.",
-      relevantAuthorities: "Article 21, Article 32; Justice K.S. Puttaswamy v. Union of India (2017) 10 SCC 1; Maneka Gandhi v. Union of India (1978) 1 SCC 248.",
-      isSimulation: true,
-    },
-  });
-
-  await prisma.mootScenario.create({
-    data: {
-      title: "Meera Logistics Pvt. Ltd. v. GreenChem Industries (Educational Simulation — Hazardous Escape)",
-      areaOfLaw: "Law of Torts & Environmental Liability",
-      difficulty: "BEGINNER",
-      facts:
-        "EDUCATIONAL SIMULATION: GreenChem Industries stored industrial ammonia in an industrial zone. During an unprecedented cloudburst (Act of God), a storage valve ruptured and ammonia fumes damaged Meera Logistics' adjacent warehouse and injured three workers.",
-      legalIssues:
-        "Whether GreenChem can claim the 'Act of God' defence under Rylands v. Fletcher, or is governed by Absolute Liability under M.C. Mehta.",
-      petitionerBrief: "Rely on M.C. Mehta v. Union of India (1987) to establish that no Rylands exceptions apply to hazardous enterprises.",
-      respondentBrief: "Argue reasonable care and attempt to distinguish industrial storage from inherently dangerous operations.",
-      relevantAuthorities: "M.C. Mehta v. Union of India (1987); Rylands v. Fletcher (1868).",
-      isSimulation: true,
-    },
-  });
-
-  await prisma.draftingTemplate.createMany({
-    data: [
-      {
-        title: "Legal Notice under Section 80 CPC / Consumer Dispute",
-        category: "LEGAL_NOTICE",
-        description: "Practice drafting a formal pre-litigation legal notice setting out material facts, legal breach, and a 15-day cure period.",
-        structureGuide: "1. Sender & Advocate Details\n2. Date & Mode (Registered Post AD / Email)\n3. Recipient Details\n4. 'Under instructions from my client...'\n5. Chronological Facts\n6. Statutory Violation\n7. Specific Demand & Timeframe\n8. Signature",
-        starterTemplate: "LEGAL NOTICE\n\nDate: [DD/MM/YYYY]\nTo,\n[Recipient Name & Address]\n\nSubject: Legal Notice for [Breach of Contract / Deficiency in Service]\n\nSir/Madam,\n\nUnder instructions from and on behalf of my client, [Client Name], I hereby serve upon you the following Legal Notice:\n\n1. That my client...\n2. That...\n\nYou are hereby called upon to [remedy/pay] within 15 days of receipt of this notice, failing which my client shall be constrained to initiate appropriate civil/consumer proceedings at your risk as to costs.\n\n[Advocate Name]\nEnrollment No. [Sample]",
-      },
-      {
-        title: "Writ Petition Synopsis & Prayer (Article 226 / Article 32)",
-        category: "WRIT_PETITION",
-        description: "Structure a High Court Writ Petition under Article 226 with Synopsis, List of Dates, Grounds, and Prayer.",
-        structureGuide: "1. Court Heading & Cause Title\n2. Synopsis & List of Dates\n3. Jurisdiction & Maintainability\n4. Facts of the Case\n5. Questions of Law\n6. Grounds (A, B, C...)\n7. Prayer Clause\n8. Verification Affidavit",
-        starterTemplate: "IN THE HIGH COURT OF [STATE] AT [CITY]\nWRIT PETITION (CIVIL) NO. ____ OF 2026\n\nIN THE MATTER OF:\n[Petitioner Name] ... Petitioner\nVERSUS\n[State / Authority] ... Respondent\n\nPETITION UNDER ARTICLE 226 OF THE CONSTITUTION OF INDIA\n\nMOST RESPECTFULLY SHOWETH:\n1. That the Petitioner is a citizen of India...\n\nGROUNDS:\nA. Because the impugned action is arbitrary and violative of Article 14...\n\nPRAYER:\nIt is therefore most respectfully prayed that this Hon'ble Court may be pleased to issue a Writ of Mandamus/Certiorari...",
-      },
-      {
-        title: "Structured Case Brief (FIRAC Format)",
-        category: "CASE_BRIEF",
-        description: "Standard law school case brief template for summarizing Supreme Court and High Court judgments.",
-        structureGuide: "1. Case Name & Citation\n2. Court & Bench\n3. Material Facts\n4. Issues\n5. Ratio Decidendi\n6. Obiter Dicta\n7. Significance",
-        starterTemplate: "CASE BRIEF\n\nCase Name:\nCitation:\nCourt & Bench:\n\n1. Material Facts:\n\n2. Legal Issues:\n\n3. Arguments of Parties:\n\n4. Decision & Ratio Decidendi:\n\n5. Obiter Dicta & Significance:",
-      },
-    ],
-  });
-
-  // 12. Career Opportunities (Clearly marked Sample)
-  await prisma.careerOpportunity.createMany({
-    data: [
-      {
-        title: "Judicial Clerkship & Research Assistantship (Sample Listing)",
-        organization: "High Court Chambers — Constitutional & Civil Bench (Sample)",
-        category: "JUDICIARY",
-        location: "New Delhi / Hybrid",
-        stipend: "₹25,000 / month (Sample)",
-        deadline: "2027-01-31",
-        description: "Sample educational listing: Assist with case-law research, bench memos, and statutory comparison (BNS/BNSS/BSA).",
-        isSample: true,
-      },
-      {
-        title: "Corporate & M&A Legal Internship (Sample Listing)",
-        organization: "LexBridge Corporate Partners (Sample Firm)",
-        category: "CORPORATE",
-        location: "Mumbai / Bengaluru",
-        stipend: "₹15,000 / month (Sample)",
-        deadline: "2027-02-15",
-        description: "Sample educational listing: Due diligence, contract review under Indian Contract Act & Companies Act, 2013.",
-        isSample: true,
-      },
-      {
-        title: "Trial & Appellate Litigation Chambers Internship (Sample Listing)",
-        organization: "Chambers of Senior Advocate (Sample)",
-        category: "LITIGATION",
-        location: "Hyderabad / Chennai",
-        stipend: "₹10,000 / month (Sample)",
-        deadline: "2027-02-28",
-        description: "Sample educational listing: Courtroom observation, drafting plaints, written statements, and writ petitions.",
-        isSample: true,
-      },
-    ],
-  });
-
-  // 13. Legal Knowledge Hub Updates
-  await prisma.legalUpdate.createMany({
-    data: [
-      {
-        title: "Case of the Week: Understanding the Proportionality Standard under Puttaswamy (2017)",
-        category: "CONSTITUTIONAL",
-        summary: "A structured breakdown of the 4-prong proportionality test (Legality, Legitimate Aim, Suitability/Necessity, and Balancing) used by Indian Constitutional Courts to test State restrictions on Fundamental Rights.",
-        publicationDate: "2026-12-10",
-        sourceName: "Supreme Court of India — Official Judgments",
-        sourceUrl: "https://main.sci.gov.in/judgments",
-        issuingAuthority: "Supreme Court of India",
-        jurisdiction: "India",
-        relatedSubject: "Constitutional Law I",
-        isCaseOfTheWeek: true,
-      },
-      {
-        title: "Criminal Law Transition Guide: BNS 2023, BNSS 2023 & BSA 2023",
-        category: "LEGISLATION",
-        summary: "Reference guide for law students distinguishing pre-1 July 2024 offences (governed by IPC 1860, CrPC 1973, IEA 1872) from post-1 July 2024 offences governed by the three new Sanhitas.",
-        publicationDate: "2026-12-05",
-        sourceName: "India Code / Ministry of Law and Justice",
-        sourceUrl: "https://www.indiacode.nic.in/",
-        issuingAuthority: "Parliament of India",
-        jurisdiction: "India",
-        relatedSubject: "Criminal Law",
-        isCaseOfTheWeek: false,
-      },
-      {
-        title: "Daily Legal Term: Ratio Decidendi vs Obiter Dicta",
-        category: "TERMINOLOGY",
-        summary: "Ratio Decidendi is the binding legal principle necessary to decide the dispute before the court. Obiter Dicta are observations made 'by the way'—persuasive, not binding under Article 141.",
-        publicationDate: "2026-12-12",
-        sourceName: "NyayaSetu Legal Glossary",
-        sourceUrl: "https://main.sci.gov.in/",
-        issuingAuthority: "Editorial Academic Board",
-        jurisdiction: "India",
-        relatedSubject: "Jurisprudence & Legal Method",
-        isCaseOfTheWeek: false,
-      },
-    ],
-  });
-
-  // 14. Users (Student, Faculty, Admin)
+  // 13. Accounts (Student, Faculty, Admin)
   const studentHash = await bcrypt.hash("Student@123", 10);
   const facultyHash = await bcrypt.hash("Faculty@123", 10);
   const adminHash = await bcrypt.hash("Admin@123", 10);
+
+  const year1 = await prisma.academicYear.findFirst({ where: { regulationId: regBallb.id, yearNumber: 1 } });
 
   const studentUser = await prisma.user.upsert({
     where: { email: "student@nyayasetu.in" },
@@ -1204,8 +1610,8 @@ async function main() {
       programmeId: ballb.id,
       universityId: nlsiu.id,
       regulationId: regBallb.id,
-      academicYearId: year1.id,
-      semesterId: sem1.id,
+      academicYearId: year1?.id,
+      semesterId: baSemesters[1],
       learningPreferences: "Case-based learning, Visual flowcharts, Daily 60-min revision",
       preferredLanguage: "en",
       onboardingCompleted: true,
@@ -1232,88 +1638,13 @@ async function main() {
     create: {
       email: "admin@nyayasetu.in",
       passwordHash: adminHash,
-      fullName: "Dr. Meenakshi Iyer (Admin)",
+      fullName: "Dr. Meenakshi Iyer",
       emailVerified: true,
       roleId: adminRole.id,
     },
   });
 
-  // Seed initial student progress, study plan, assignment, notification, community post
-  await prisma.studentProgress.upsert({
-    where: { userId_lessonId: { userId: studentUser.id, lessonId: lessonTorts1.id } },
-    update: {},
-    create: {
-      userId: studentUser.id,
-      lessonId: lessonTorts1.id,
-      status: "COMPLETED",
-      timeSpentMins: 25,
-      completedAt: new Date(),
-    },
-  });
-
-  await prisma.studyPlan.createMany({
-    data: [
-      {
-        userId: studentUser.id,
-        title: "Revise Injuria Sine Damno & Ashby v. White",
-        scheduledDate: "2026-12-13",
-        durationMins: 30,
-        taskType: "REVISION",
-        status: "COMPLETED",
-        subjectId: tortsSubject.id,
-      },
-      {
-        userId: studentUser.id,
-        title: "Complete Lesson: Strict vs Absolute Liability (M.C. Mehta)",
-        scheduledDate: "2026-12-13",
-        durationMins: 40,
-        taskType: "LESSON",
-        status: "PENDING",
-        subjectId: tortsSubject.id,
-      },
-      {
-        userId: studentUser.id,
-        title: "Attempt Constitutional Law I Unit Practice Quiz",
-        scheduledDate: "2026-12-14",
-        durationMins: 20,
-        taskType: "MOCK_TEST",
-        status: "PENDING",
-        subjectId: constiSubject.id,
-      },
-    ],
-  });
-
-  await prisma.assignment.create({
-    data: {
-      userId: studentUser.id,
-      title: "Case Comment on M.C. Mehta v. Union of India (1987)",
-      dueDate: "2026-12-20",
-      status: "PENDING",
-      subjectId: tortsSubject.id,
-    },
-  });
-
-  await prisma.notification.create({
-    data: {
-      userId: studentUser.id,
-      title: "Welcome to NyayaSetu",
-      message: "Your Semester I academic workspace is ready. Start with Law School Foundation or your core subjects.",
-      type: "SYSTEM",
-    },
-  });
-
-  await prisma.communityPost.create({
-    data: {
-      userId: studentUser.id,
-      title: "How to remember IPC vs BNS section mappings for Semester Exams?",
-      content: "For criminal law answers, should we mention both BNS 2023 and the corresponding old IPC 1860 section? I found that writing the BNS section first with '(formerly IPC Sec. ...)' keeps answers crisp and accurate.",
-      category: "SUBJECT_DISCUSSION",
-      subjectId: bnsSubject.id,
-      semesterId: sem3.id,
-    },
-  });
-
-  console.log("NyayaSetu database seeded successfully!");
+  console.log("NyayaSetu production curriculum seeded successfully!");
 }
 
 main()

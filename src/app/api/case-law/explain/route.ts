@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { generateCaseBriefWithAI } from "@/lib/ai-service";
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -15,7 +16,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Judgment not found" }, { status: 404 });
   }
 
-  const brief = `PLAIN-ENGLISH CASE BRIEF (${judgment.caseName})\n\n• Citation & Court: ${judgment.primaryCitation} (${judgment.court}, ${judgment.judgmentDate})\n• Core Story (Facts): ${judgment.backgroundFacts}\n• Question Before the Court: ${judgment.legalIssues}\n• Binding Rule (Ratio Decidendi): ${judgment.ratioDecidendi}\n• Why It Matters for Exams: ${judgment.examRelevance} — ${judgment.importance}`;
+  const explanation = await generateCaseBriefWithAI(judgment);
 
-  return NextResponse.json({ explanation: brief });
+  return NextResponse.json({ explanation });
 }
