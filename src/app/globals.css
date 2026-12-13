@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-950: #07111e;
+  --color-navy-900: #0b192c;
+  --color-navy-800: #132844;
+  --color-navy-700: #1d395e;
+  --color-bronze-600: #8c6d3f;
+  --color-bronze-500: #a68452;
+  --color-bronze-400: #c2a373;
+  --color-parchment-50: #faf9f6;
+  --color-parchment-100: #f3f0e8;
+  --color-parchment-200: #e6e1d5;
+  --color-ink-900: #111827;
+  --color-ink-700: #374151;
+  --color-ink-500: #6b7280;
+
+  --font-serif: var(--font-playfair), Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #faf9f6;
+    color: #111827;
+    font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    background-color: #faf9f6;
+    color: #111827;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, .font-editorial {
+    font-family: var(--font-playfair), Georgia, serif;
+  }
+}
+
+/* Custom subtle scrollbar for academic reading panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f3f0e8;
+}
+::-webkit-scrollbar-thumb {
+  background: #c9c2b2;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9a7b4f;
+}

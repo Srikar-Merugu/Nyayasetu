@@ -1,0 +1,783 @@
+// NyayaSetu — Complete Relational Database Schema
+// Configured for local SQLite execution; see prisma/schema.postgres.prisma for production PostgreSQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// 1. AUTHENTICATION & RBAC
+// ==========================================
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique // STUDENT, FACULTY, ADMIN
+  description String?
+  users       User[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  code        String           @unique // e.g., "curriculum:write", "exam:evaluate", "admin:access"
+  description String?
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id            String       @id @default(cuid())
+  email         String       @unique
+  passwordHash  String
+  fullName      String
+  phone         String?
+  emailVerified Boolean      @default(false)
+  roleId        String
+  role          Role         @relation(fields: [roleId], references: [id])
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  profile                UserProfile?
+  progress               StudentProgress[]
+  bookmarks              Bookmark[]
+  notes                  PersonalNote[]
+  studyPlans             StudyPlan[]
+  assignments            Assignment[]
+  examAttempts           ExaminationAttempt[]
+  answerEvaluations      AnswerEvaluation[]
+  internshipApplications InternshipApplication[]
+  subscriptions          Subscription[]
+  communityPosts         CommunityPost[]
+  communityReplies       CommunityReply[]
+  notifications          Notification[]
+  auditLogs              AuditLog[]
+  aiSessions             AiChatSession[]
+  mootSessions           MootSession[]
+  draftSubmissions       DraftSubmission[]
+
+  @@index([email])
+  @@index([roleId])
+  @@map("users")
+}
+
+model UserProfile {
+  id                   String              @id @default(cuid())
+  userId               String              @unique
+  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  programmeId          String?
+  programme            LawProgramme?       @relation(fields: [programmeId], references: [id])
+  universityId         String?
+  university           University?         @relation(fields: [universityId], references: [id])
+  regulationId         String?
+  regulation           AcademicRegulation? @relation(fields: [regulationId], references: [id])
+  academicYearId       String?
+  academicYear         AcademicYear?       @relation(fields: [academicYearId], references: [id])
+  semesterId           String?
+  semester             Semester?           @relation(fields: [semesterId], references: [id])
+  learningPreferences  String?             // Comma-separated or structured preferences
+  preferredLanguage    String              @default("en") // en, hi, te
+  onboardingCompleted  Boolean             @default(false)
+  dailyStudyGoalMins   Int                 @default(90)
+  currentStreakDays    Int                 @default(0)
+  updatedAt            DateTime            @updatedAt
+
+  @@map("user_profiles")
+}
+
+// ==========================================
+// 2. ACADEMIC HIERARCHY
+// Degree -> University -> Regulation -> Year -> Semester -> Subject -> Unit -> Chapter -> Lesson
+// ==========================================
+
+model University {
+  id          String               @id @default(cuid())
+  name        String               @unique
+  shortName   String
+  state       String
+  type        String               // NLU, Central University, State University, Private
+  websiteUrl  String?
+  isVerified  Boolean              @default(true)
+  isPublished Boolean              @default(true)
+  regulations AcademicRegulation[]
+  profiles    UserProfile[]
+  createdAt   DateTime             @default(now())
+
+  @@map("universities")
+}
+
+model LawProgramme {
+  id            String               @id @default(cuid())
+  name          String               @unique // BA LL.B., BBA LL.B., B.Com LL.B., B.Sc LL.B., LL.B. (3 Years)
+  code          String               @unique // BALLB, BBALLB, BCOMLLB, BSCLLB, LLB3
+  durationYears Int
+  totalSemesters Int
+  description   String
+  regulations   AcademicRegulation[]
+  profiles      UserProfile[]
+
+  @@map("law_programmes")
+}
+
+model AcademicRegulation {
+  id            String         @id @default(cuid())
+  title         String         // e.g., "2024-25 CBCS Revised Syllabus"
+  effectiveFrom String         // e.g., "2024"
+  universityId  String
+  university    University     @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  programmeId   String
+  programme     LawProgramme   @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  syllabusUrl   String?
+  reviewStatus  String         @default("VERIFIED") // DRAFT, IN_REVIEW, VERIFIED
+  isPublished   Boolean        @default(true)
+  academicYears AcademicYear[]
+  profiles      UserProfile[]
+  createdAt     DateTime       @default(now())
+
+  @@unique([universityId, programmeId, title])
+  @@map("academic_regulations")
+}
+
+model AcademicYear {
+  id           String             @id @default(cuid())
+  yearNumber   Int                // 1..5
+  label        String             // "First Year", "Second Year", etc.
+  regulationId String
+  regulation   AcademicRegulation @relation(fields: [regulationId], references: [id], onDelete: Cascade)
+  semesters    Semester[]
+  profiles     UserProfile[]
+
+  @@unique([regulationId, yearNumber])
+  @@map("academic_years")
+}
+
+model Semester {
+  id             String        @id @default(cuid())
+  semesterNumber Int           // 1..10
+  label          String        // "Semester I", "Semester II", etc.
+  academicYearId String
+  academicYear   AcademicYear  @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  subjects       Subject[]
+  profiles       UserProfile[]
+  examinations   Examination[]
+  communityPosts CommunityPost[]
+
+  @@unique([academicYearId, semesterNumber])
+  @@map("semesters")
+}
+
+model Subject {
+  id                 String             @id @default(cuid())
+  code               String             // e.g., "LAW-101"
+  title              String             // e.g., "Law of Torts & Consumer Protection"
+  description        String
+  learningObjectives String
+  credits            Int                @default(4)
+  isCore             Boolean            @default(true)
+  semesterId         String
+  semester           Semester           @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  isPublished        Boolean            @default(true)
+  units              SubjectUnit[]
+  questionBanks      QuestionBank[]
+  examinations       Examination[]
+  judgments          Judgment[]
+  bookmarks          Bookmark[]
+  notes              PersonalNote[]
+  studyPlans         StudyPlan[]
+  assignments        Assignment[]
+  communityPosts     CommunityPost[]
+  createdAt          DateTime           @default(now())
+
+  @@index([semesterId])
+  @@map("subjects")
+}
+
+model SubjectUnit {
+  id          String         @id @default(cuid())
+  unitNumber  Int
+  title       String
+  summary     String
+  subjectId   String
+  subject     Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  chapters    Chapter[]
+  questions   Question[]
+  examinations Examination[]
+
+  @@unique([subjectId, unitNumber])
+  @@map("subject_units")
+}
+
+model Chapter {
+  id            String       @id @default(cuid())
+  chapterNumber Int
+  title         String
+  unitId        String
+  unit          SubjectUnit  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  lessons       Lesson[]
+
+  @@unique([unitId, chapterNumber])
+  @@map("chapters")
+}
+
+model Lesson {
+  id                String             @id @default(cuid())
+  lessonNumber      Int
+  title             String
+  slug              String             @unique
+  estimatedMins     Int                @default(20)
+  simpleNotes       String             // Beginner-friendly plain English
+  detailedNotes     String             // Comprehensive academic notes
+  practicalExamples String             // Real-world / courtroom scenarios
+  keyProvisions     String             // Relevant Sections / Articles
+  revisionSummary   String
+  flashcardsJson    String?            // Structured Q/A pairs for flashcards
+  videoUrl          String?
+  isFoundation      Boolean            @default(false)
+  foundationOrder   Int?
+  chapterId         String?
+  chapter           Chapter?           @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  isPublished       Boolean            @default(true)
+  resources         LearningResource[]
+  progress          StudentProgress[]
+  bookmarks         Bookmark[]
+  notes             PersonalNote[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([chapterId])
+  @@index([isFoundation])
+  @@map("lessons")
+}
+
+model LearningResource {
+  id            String       @id @default(cuid())
+  title         String
+  resourceType  String       // PDF, BARE_ACT_EXTRACT, FLOWCHART, PYQ_GUIDE
+  url           String
+  lessonId      String
+  lesson        Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  legalSourceId String?
+  legalSource   LegalSource? @relation(fields: [legalSourceId], references: [id])
+
+  @@map("learning_resources")
+}
+
+// ==========================================
+// 3. LEGAL SOURCES, STATUTES & CASE LAW LAB
+// ==========================================
+
+model LegalSource {
+  id               String             @id @default(cuid())
+  title            String
+  issuingAuthority String             // e.g., "Ministry of Law and Justice", "Supreme Court of India"
+  sourceUrl        String
+  publicationDate  String?
+  lastVerifiedDate String
+  jurisdiction     String             @default("India")
+  reviewStatus     String             @default("VERIFIED")
+  resources        LearningResource[]
+  statutes         Statute[]
+  judgments        Judgment[]
+
+  @@map("legal_sources")
+}
+
+model Statute {
+  id             String               @id @default(cuid())
+  name           String               @unique // e.g., "Bharatiya Nyaya Sanhita, 2023"
+  shortCode      String               @unique // BNS, IPC, BNSS, CrPC, BSA, IEA, COI, ICA
+  year           Int
+  status         String               // IN_FORCE, REPEALED_TRANSITION, AMENDED
+  replacesCode   String?              // e.g., "IPC" for BNS
+  jurisdiction   String               @default("India")
+  summary        String
+  legalSourceId  String?
+  legalSource    LegalSource?         @relation(fields: [legalSourceId], references: [id])
+  provisions     StatutoryProvision[]
+
+  @@map("statutes")
+}
+
+model StatutoryProvision {
+  id               String   @id @default(cuid())
+  sectionNumber    String   // e.g., "Section 103" or "Article 21"
+  title            String
+  officialText     String
+  simpleExplanation String
+  correspondingOld String?  // e.g., "IPC Section 302"
+  statuteId        String
+  statute          Statute  @relation(fields: [statuteId], references: [id], onDelete: Cascade)
+
+  @@unique([statuteId, sectionNumber])
+  @@map("statutory_provisions")
+}
+
+model Judgment {
+  id                 String             @id @default(cuid())
+  caseName           String
+  slug               String             @unique
+  court              String             // Supreme Court of India, Delhi High Court, etc.
+  judgmentDate       String
+  year               Int
+  primaryCitation    String
+  backgroundFacts    String
+  legalIssues        String
+  argumentsSummary   String
+  relevantProvisions String
+  courtDecision      String
+  ratioDecidendi     String
+  obiterDicta        String?
+  legalPrinciples    String
+  importance         String
+  examRelevance      String
+  originalUrl        String?
+  subjectId          String?
+  subject            Subject?           @relation(fields: [subjectId], references: [id])
+  legalSourceId      String?
+  legalSource        LegalSource?       @relation(fields: [legalSourceId], references: [id])
+  citations          JudgmentCitation[]
+  bookmarks          Bookmark[]
+  notes              PersonalNote[]
+  createdAt          DateTime           @default(now())
+
+  @@index([court, year])
+  @@index([subjectId])
+  @@map("judgments")
+}
+
+model JudgmentCitation {
+  id         String   @id @default(cuid())
+  reporter   String   // AIR, SCC, SCR, INSC
+  citation   String
+  judgmentId String
+  judgment   Judgment @relation(fields: [judgmentId], references: [id], onDelete: Cascade)
+
+  @@map("judgment_citations")
+}
+
+// ==========================================
+// 4. EXAMINATIONS & AI ANSWER EVALUATOR
+// ==========================================
+
+model QuestionBank {
+  id          String     @id @default(cuid())
+  title       String
+  subjectId   String
+  subject     Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  questions   Question[]
+  createdAt   DateTime   @default(now())
+
+  @@map("question_banks")
+}
+
+model Question {
+  id             String          @id @default(cuid())
+  questionType   String          // MCQ, SHORT_ANSWER, LONG_ANSWER, CASE_BASED
+  marks          Int             @default(1)
+  prompt         String
+  optionsJson    String?         // JSON array for MCQ options
+  correctOption  Int?            // Index for MCQ
+  modelAnswer    String
+  explanation    String
+  isSamplePyq    Boolean         @default(false)
+  pyqLabel       String?         // e.g., "Practice Paper (Sample)"
+  difficulty     String          @default("MEDIUM") // EASY, MEDIUM, HARD
+  questionBankId String
+  questionBank   QuestionBank    @relation(fields: [questionBankId], references: [id], onDelete: Cascade)
+  unitId         String?
+  unit           SubjectUnit?    @relation(fields: [unitId], references: [id])
+  studentAnswers StudentAnswer[]
+
+  @@map("questions")
+}
+
+model Examination {
+  id              String               @id @default(cuid())
+  title           String
+  mode            String               // PRACTICE, UNIT_TEST, SUBJECT_TEST, FULL_SEMESTER_MOCK, SAMPLE_PYQ
+  durationMins    Int                  @default(30)
+  totalMarks      Int                  @default(20)
+  negativeMarking Float                @default(0)
+  isSamplePaper   Boolean              @default(true)
+  subjectId       String?
+  subject         Subject?             @relation(fields: [subjectId], references: [id])
+  unitId          String?
+  unit            SubjectUnit?         @relation(fields: [unitId], references: [id])
+  semesterId      String?
+  semester        Semester?            @relation(fields: [semesterId], references: [id])
+  isPublished     Boolean              @default(true)
+  attempts        ExaminationAttempt[]
+  createdAt       DateTime             @default(now())
+
+  @@map("examinations")
+}
+
+model ExaminationAttempt {
+  id            String          @id @default(cuid())
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  examinationId String
+  examination   Examination     @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  startedAt     DateTime        @default(now())
+  submittedAt   DateTime?
+  score         Float?
+  maxScore      Float
+  percentage    Float?
+  status        String          @default("IN_PROGRESS") // IN_PROGRESS, SUBMITTED
+  answers       StudentAnswer[]
+
+  @@index([userId])
+  @@map("examination_attempts")
+}
+
+model StudentAnswer {
+  id             String             @id @default(cuid())
+  attemptId      String
+  attempt        ExaminationAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId     String
+  question       Question           @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOption Int?
+  writtenText    String?
+  isCorrect      Boolean?
+  marksAwarded   Float              @default(0)
+
+  @@unique([attemptId, questionId])
+  @@map("student_answers")
+}
+
+model AnswerEvaluation {
+  id                 String   @id @default(cuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectTitle       String
+  questionPrompt     String
+  targetMarks        Int      // 2, 5, 10, 15, 20
+  studentAnswerText  String
+  overallScore       Float
+  criteriaScoresJson String   // JSON breakdown: understanding, provisions, caseLaws, reasoning, structure, terminology
+  missingConcepts    String
+  incorrectNotes     String
+  suggestions        String
+  relevantCases      String
+  improvedAnswer     String
+  isDemoEvaluation   Boolean  @default(true)
+  createdAt          DateTime @default(now())
+
+  @@index([userId])
+  @@map("answer_evaluations")
+}
+
+// ==========================================
+// 5. STUDENT PROGRESS, PLANNER, NOTES & BOOKMARKS
+// ==========================================
+
+model StudentProgress {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId      String
+  lesson        Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  status        String    @default("IN_PROGRESS") // NOT_STARTED, IN_PROGRESS, COMPLETED
+  timeSpentMins Int       @default(0)
+  completedAt   DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([userId, lessonId])
+  @@map("student_progress")
+}
+
+model Bookmark {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityType String    // LESSON, JUDGMENT, SUBJECT, LEGAL_UPDATE
+  lessonId   String?
+  lesson     Lesson?   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  judgmentId String?
+  judgment   Judgment? @relation(fields: [judgmentId], references: [id], onDelete: Cascade)
+  subjectId  String?
+  subject    Subject?  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title      String
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@map("bookmarks")
+}
+
+model PersonalNote {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  content    String
+  lessonId   String?
+  lesson     Lesson?   @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  judgmentId String?
+  judgment   Judgment? @relation(fields: [judgmentId], references: [id], onDelete: SetNull)
+  subjectId  String?
+  subject    Subject?  @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  updatedAt  DateTime  @updatedAt
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@map("personal_notes")
+}
+
+model StudyPlan {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  scheduledDate String   // YYYY-MM-DD
+  durationMins  Int      @default(45)
+  taskType      String   // LESSON, REVISION, MOCK_TEST, MOOT_PREP
+  status        String   @default("PENDING") // PENDING, COMPLETED, SKIPPED
+  subjectId     String?
+  subject       Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+
+  @@index([userId, scheduledDate])
+  @@map("study_plans")
+}
+
+model Assignment {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  dueDate   String   // YYYY-MM-DD
+  status    String   @default("PENDING") // PENDING, SUBMITTED, OVERDUE
+  subjectId String?
+  subject   Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("assignments")
+}
+
+// ==========================================
+// 6. PRACTICAL SKILLS, CAREER, KNOWLEDGE HUB & COMMUNITY
+// ==========================================
+
+model MootScenario {
+  id                 String        @id @default(cuid())
+  title              String
+  areaOfLaw          String
+  difficulty         String        @default("INTERMEDIATE")
+  facts              String
+  legalIssues        String
+  petitionerBrief    String
+  respondentBrief    String
+  relevantAuthorities String
+  isSimulation       Boolean       @default(true)
+  sessions           MootSession[]
+
+  @@map("moot_scenarios")
+}
+
+model MootSession {
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scenarioId     String
+  scenario       MootScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  side           String       // PETITIONER, RESPONDENT
+  transcriptJson String       // Array of {role, content, feedback}
+  score          Float?
+  createdAt      DateTime     @default(now())
+
+  @@map("moot_sessions")
+}
+
+model DraftingTemplate {
+  id               String            @id @default(cuid())
+  title            String
+  category         String            // LEGAL_NOTICE, CONTRACT, WRIT_PETITION, MOOT_MEMORIAL, CASE_BRIEF
+  description      String
+  structureGuide   String
+  starterTemplate  String
+  submissions      DraftSubmission[]
+
+  @@map("drafting_templates")
+}
+
+model DraftSubmission {
+  id         String           @id @default(cuid())
+  userId     String
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templateId String
+  template   DraftingTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  title      String
+  content    String
+  feedback   String?
+  updatedAt  DateTime         @updatedAt
+  createdAt  DateTime         @default(now())
+
+  @@map("draft_submissions")
+}
+
+model CareerOpportunity {
+  id           String                  @id @default(cuid())
+  title        String
+  organization String
+  category     String                  // LITIGATION, CORPORATE, JUDICIARY, RESEARCH, IN_HOUSE, ARBITRATION
+  location     String
+  stipend      String?
+  deadline     String
+  description  String
+  isSample     Boolean                 @default(true)
+  isPublished  Boolean                 @default(true)
+  applications InternshipApplication[]
+
+  @@map("career_opportunities")
+}
+
+model InternshipApplication {
+  id            String            @id @default(cuid())
+  userId        String
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunityId String
+  opportunity   CareerOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  status        String            @default("SAVED") // SAVED, APPLIED, INTERVIEW, OFFERED
+  notes         String?
+  updatedAt     DateTime          @updatedAt
+
+  @@unique([userId, opportunityId])
+  @@map("internship_applications")
+}
+
+model LegalUpdate {
+  id               String   @id @default(cuid())
+  title            String
+  category         String   // SUPREME_COURT, HIGH_COURT, LEGISLATION, CONSTITUTIONAL, TERMINOLOGY
+  summary          String
+  publicationDate  String
+  sourceName       String
+  sourceUrl        String
+  issuingAuthority String
+  jurisdiction     String   @default("India")
+  relatedSubject   String
+  isCaseOfTheWeek  Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  @@map("legal_updates")
+}
+
+model CommunityPost {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  content     String
+  category    String           // SUBJECT_DISCUSSION, ASK_SENIORS, MOOT_TEAM, STUDY_GROUP
+  subjectId   String?
+  subject     Subject?         @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  semesterId  String?
+  semester    Semester?        @relation(fields: [semesterId], references: [id], onDelete: SetNull)
+  isReported  Boolean          @default(false)
+  isHidden    Boolean          @default(false)
+  replies     CommunityReply[]
+  createdAt   DateTime         @default(now())
+
+  @@index([category])
+  @@map("community_posts")
+}
+
+model CommunityReply {
+  id        String        @id @default(cuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime      @default(now())
+
+  @@map("community_replies")
+}
+
+// ==========================================
+// 7. AI TUTOR, SUBSCRIPTIONS, NOTIFICATIONS & AUDIT
+// ==========================================
+
+model AiChatSession {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  subject   String?
+  messages  AiChatMessage[]
+  createdAt DateTime        @default(now())
+
+  @@map("ai_chat_sessions")
+}
+
+model AiChatMessage {
+  id            String        @id @default(cuid())
+  sessionId     String
+  session       AiChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role          String        // user, assistant
+  content       String
+  citationsJson String?       // Verified RAG citations
+  createdAt     DateTime      @default(now())
+
+  @@map("ai_chat_messages")
+}
+
+model Subscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planCode  String   // FOUNDATION_FREE, SCHOLAR_MONTHLY, PRO_ANNUAL
+  status    String   @default("ACTIVE") // ACTIVE, CANCELLED, EXPIRED
+  startDate DateTime @default(now())
+  endDate   DateTime?
+
+  @@map("subscriptions")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   // EXAM, SYSTEM, COMMUNITY, PLANNER
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("audit_logs")
+}
